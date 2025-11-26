@@ -1,0 +1,4 @@
+# menu example
+primi: lasagne; spaghetti
+secondi: pollo; pesce
+coffees: normale; macchiato; decaffeinato; ginseng

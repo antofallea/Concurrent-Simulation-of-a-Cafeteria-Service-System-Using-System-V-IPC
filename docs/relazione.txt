@@ -1,0 +1,15 @@
+Relazione - Versione completa (funzionalità chiave)
+--------------------------------------------------
+Architettura:
+  - shared memory (System V): stato della simulazione (sim_state_t).
+  - message queue (System V): ORD_KEY per richieste ordini, PAY_KEY per pagamenti.
+  - semafori POSIX named per sincronizzazione delle risorse (posti a sedere) e mutex.
+  - processi: manager (coordinatore), operator (erogatori), cashier (cassa), user (clienti), add_users (genera utenti), comm_disorder (simula interruzioni).
+Scelte implementative:
+  - Operatori eseguono il servizio su richieste arrivate via message queue; in caso di esaurimento porzioni, l'utente non viene servito e statistica aggiornata.
+  - Cassa riceve pagamenti in modo asincrono e aggiorna il totale in shm protetto dal mutex.
+  - Manager effettua refill automatici quando le porzioni scendono sotto una soglia.
+  - Ticketing: ogni utente prende un ticket (counter atomico) e poi aspetta il proprio turno fisico per sedersi tramite semaforo.
+  - comm_disorder imposta il flag terminate_flag per simulare blackout/pausa e può essere lanciato separatamente.
+Estensioni possibili:
+  - Implementare priorità gruppi, pause operatori programmabili, refill con parametri pesati, statistiche per utente e log dettagliato.
