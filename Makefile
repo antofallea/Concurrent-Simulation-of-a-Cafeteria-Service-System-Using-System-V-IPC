@@ -1,9 +1,10 @@
+
 CC=gcc
-CFLAGS=-Wall -Wextra -Werror -D_GNU_SOURCE -pthread
-LDFLAGS= -lrt
+CFLAGS=-Wall -Wextra -Wvla -Werror -D_GNU_SOURCE -pthread
+LDFLAGS=-lrt
 
 SRCDIR=src
-BINS=manager operator cashier user comm_disorder add_users
+BINS=manager operator cashier user add_users comm_disorder
 
 all: $(BINS)
 
@@ -19,13 +20,13 @@ cashier: $(SRCDIR)/cashier.c $(SRCDIR)/common.h
 user: $(SRCDIR)/user.c $(SRCDIR)/common.h
 	$(CC) $(CFLAGS) -o user $(SRCDIR)/user.c $(LDFLAGS)
 
-comm_disorder: $(SRCDIR)/comm_disorder.c $(SRCDIR)/common.h
-	$(CC) $(CFLAGS) -o comm_disorder $(SRCDIR)/comm_disorder.c $(LDFLAGS)
-
 add_users: $(SRCDIR)/add_users.c $(SRCDIR)/common.h
 	$(CC) $(CFLAGS) -o add_users $(SRCDIR)/add_users.c $(LDFLAGS)
 
+comm_disorder: $(SRCDIR)/comm_disorder.c $(SRCDIR)/common.h
+	$(CC) $(CFLAGS) -o comm_disorder $(SRCDIR)/comm_disorder.c $(LDFLAGS)
+
 clean:
-	rm -f $(BINS) *.o *.csv shm_* sem_* msg_* sim_day_*.csv
+	rm -f $(BINS) *.o *.csv sim_day_*.csv shm_* msg_* sem_*
 
 .PHONY: all clean

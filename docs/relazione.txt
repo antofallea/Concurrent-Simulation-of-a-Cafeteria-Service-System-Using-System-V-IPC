@@ -1,15 +1,6 @@
-Relazione - Versione completa (funzionalità chiave)
---------------------------------------------------
-Architettura:
-  - shared memory (System V): stato della simulazione (sim_state_t).
-  - message queue (System V): ORD_KEY per richieste ordini, PAY_KEY per pagamenti.
-  - semafori POSIX named per sincronizzazione delle risorse (posti a sedere) e mutex.
-  - processi: manager (coordinatore), operator (erogatori), cashier (cassa), user (clienti), add_users (genera utenti), comm_disorder (simula interruzioni).
-Scelte implementative:
-  - Operatori eseguono il servizio su richieste arrivate via message queue; in caso di esaurimento porzioni, l'utente non viene servito e statistica aggiornata.
-  - Cassa riceve pagamenti in modo asincrono e aggiorna il totale in shm protetto dal mutex.
-  - Manager effettua refill automatici quando le porzioni scendono sotto una soglia.
-  - Ticketing: ogni utente prende un ticket (counter atomico) e poi aspetta il proprio turno fisico per sedersi tramite semaforo.
-  - comm_disorder imposta il flag terminate_flag per simulare blackout/pausa e può essere lanciato separatamente.
-Estensioni possibili:
-  - Implementare priorità gruppi, pause operatori programmabili, refill con parametri pesati, statistiche per utente e log dettagliato.
+Relazione breve - Scelte progettuali (conforme al PDF)
+- IPC: System V shared memory + System V message queues for ORD and PAY; POSIX named semaphores for seats and mutex.
+- Processes: manager (coordinator), operator (multiple), cashier, user, add_users, comm_disorder.
+- Ticket types: ticketed (80%) and w/o ticket; ticketed users have discount (10%). Tickets implemented via atomic counter in shared memory.
+- Refill: primi/secondi initial portions = AVG_REFILL_*; refill every AVG_REFILL_TIME_SECONDS (±20%) up to MAX_PORZIONI_*.
+- Statistics: saved per day in sim_day_XX.csv and overall summary printed.

@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
-echo "Building project..."
+echo "Building..."
 make
-echo "Running manager (demo). This will spawn processes and create sim_day_01.csv when finished."
+echo "Run manager (will spawn processes and generate sim_day_01.csv)"
 ./manager
-echo "Done. Check sim_day_01.csv and sim_day_*.csv files."
+echo "Done."
