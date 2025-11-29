@@ -1,32 +1,52 @@
+CC = gcc
+CFLAGS = -Wall -Wextra -Werror -std=c99 -D_GNU_SOURCE
+SRC_DIR = src
+BIN_DIR = bin
+INC_DIR = include
 
-CC=gcc
-CFLAGS=-Wall -Wextra -Wvla -Werror -D_GNU_SOURCE -pthread
-LDFLAGS=-lrt
+# Assicurati che tutti i target siano corretti
+all: $(BIN_DIR) $(BIN_DIR)/responsabile $(BIN_DIR)/operatore_primi $(BIN_DIR)/operatore_secondi \
+     $(BIN_DIR)/operatore_coffee $(BIN_DIR)/operatore_cassa $(BIN_DIR)/utente
 
-SRCDIR=src
-BINS=manager operator cashier user add_users comm_disorder
+$(BIN_DIR):
+	mkdir -p $(BIN_DIR)
 
-all: $(BINS)
+$(BIN_DIR)/responsabile: $(SRC_DIR)/responsabile.c $(SRC_DIR)/config.c $(SRC_DIR)/shared_memory.c \
+                        $(SRC_DIR)/semafori.c $(SRC_DIR)/message_queue.c $(SRC_DIR)/stazioni.c $(SRC_DIR)/utils.c
+	$(CC) $(CFLAGS) -o $@ $^ -I$(INC_DIR)
 
-manager: $(SRCDIR)/manager.c $(SRCDIR)/common.h
-	$(CC) $(CFLAGS) -o manager $(SRCDIR)/manager.c $(LDFLAGS)
+$(BIN_DIR)/operatore_primi: $(SRC_DIR)/operatore_primi.c $(SRC_DIR)/config.c $(SRC_DIR)/shared_memory.c \
+                           $(SRC_DIR)/semafori.c $(SRC_DIR)/message_queue.c $(SRC_DIR)/utils.c
+	$(CC) $(CFLAGS) -o $@ $^ -I$(INC_DIR)
 
-operator: $(SRCDIR)/operator.c $(SRCDIR)/common.h
-	$(CC) $(CFLAGS) -o operator $(SRCDIR)/operator.c $(LDFLAGS)
+$(BIN_DIR)/operatore_secondi: $(SRC_DIR)/operatore_secondi.c $(SRC_DIR)/config.c $(SRC_DIR)/shared_memory.c \
+                             $(SRC_DIR)/semafori.c $(SRC_DIR)/message_queue.c $(SRC_DIR)/utils.c
+	$(CC) $(CFLAGS) -o $@ $^ -I$(INC_DIR)
 
-cashier: $(SRCDIR)/cashier.c $(SRCDIR)/common.h
-	$(CC) $(CFLAGS) -o cashier $(SRCDIR)/cashier.c $(LDFLAGS)
+$(BIN_DIR)/operatore_coffee: $(SRC_DIR)/operatore_coffee.c $(SRC_DIR)/config.c $(SRC_DIR)/shared_memory.c \
+                            $(SRC_DIR)/semafori.c $(SRC_DIR)/message_queue.c $(SRC_DIR)/utils.c
+	$(CC) $(CFLAGS) -o $@ $^ -I$(INC_DIR)
 
-user: $(SRCDIR)/user.c $(SRCDIR)/common.h
-	$(CC) $(CFLAGS) -o user $(SRCDIR)/user.c $(LDFLAGS)
+$(BIN_DIR)/operatore_cassa: $(SRC_DIR)/operatore_cassa.c $(SRC_DIR)/config.c $(SRC_DIR)/shared_memory.c \
+                           $(SRC_DIR)/semafori.c $(SRC_DIR)/message_queue.c $(SRC_DIR)/utils.c
+	$(CC) $(CFLAGS) -o $@ $^ -I$(INC_DIR)
 
-add_users: $(SRCDIR)/add_users.c $(SRCDIR)/common.h
-	$(CC) $(CFLAGS) -o add_users $(SRCDIR)/add_users.c $(LDFLAGS)
-
-comm_disorder: $(SRCDIR)/comm_disorder.c $(SRCDIR)/common.h
-	$(CC) $(CFLAGS) -o comm_disorder $(SRCDIR)/comm_disorder.c $(LDFLAGS)
+$(BIN_DIR)/utente: $(SRC_DIR)/utente.c $(SRC_DIR)/config.c $(SRC_DIR)/shared_memory.c \
+                  $(SRC_DIR)/semafori.c $(SRC_DIR)/message_queue.c $(SRC_DIR)/stazioni.c $(SRC_DIR)/utils.c
+	$(CC) $(CFLAGS) -o $@ $^ -I$(INC_DIR)
 
 clean:
-	rm -f $(BINS) *.o *.csv sim_day_*.csv shm_* msg_* sem_*
+	rm -rf $(BIN_DIR)
+	rm -f *.o
 
-.PHONY: all clean
+# Aggiungi target per verificare che tutti gli eseguibili esistano
+check: all
+	@echo "=== VERIFICA ESEGUIBILI ==="
+	@test -f $(BIN_DIR)/responsabile && echo "✅ responsabile OK" || echo "❌ responsabile MISSING"
+	@test -f $(BIN_DIR)/operatore_primi && echo "✅ operatore_primi OK" || echo "❌ operatore_primi MISSING"
+	@test -f $(BIN_DIR)/operatore_secondi && echo "✅ operatore_secondi OK" || echo "❌ operatore_secondi MISSING"
+	@test -f $(BIN_DIR)/operatore_coffee && echo "✅ operatore_coffee OK" || echo "❌ operatore_coffee MISSING"
+	@test -f $(BIN_DIR)/operatore_cassa && echo "✅ operatore_cassa OK" || echo "❌ operatore_cassa MISSING"
+	@test -f $(BIN_DIR)/utente && echo "✅ utente OK" || echo "❌ utente MISSING"
+
+.PHONY: all clean check

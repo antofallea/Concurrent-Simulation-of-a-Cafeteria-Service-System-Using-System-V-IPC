@@ -1,6 +1,0 @@
-Relazione breve - Scelte progettuali (conforme al PDF)
-- IPC: System V shared memory + System V message queues for ORD and PAY; POSIX named semaphores for seats and mutex.
-- Processes: manager (coordinator), operator (multiple), cashier, user, add_users, comm_disorder.
-- Ticket types: ticketed (80%) and w/o ticket; ticketed users have discount (10%). Tickets implemented via atomic counter in shared memory.
-- Refill: primi/secondi initial portions = AVG_REFILL_*; refill every AVG_REFILL_TIME_SECONDS (±20%) up to MAX_PORZIONI_*.
-- Statistics: saved per day in sim_day_XX.csv and overall summary printed.

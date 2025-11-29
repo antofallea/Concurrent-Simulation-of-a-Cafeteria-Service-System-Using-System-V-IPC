@@ -1,3 +1,13 @@
-primi: lasagne; spaghetti; penne
-secondi: pollo; pesce; manzo
-coffees: normale; macchiato; decaffeinato; ginseng
+PRIMI=3
+SECONDI=3
+CAFFEE=4
+PRIMO_1=Pasta al pomodoro
+PRIMO_2=Risotto ai funghi  
+PRIMO_3=Penne all'arrabbiata
+SECONDO_1=Pollo alla griglia
+SECONDO_2=Filetto di pesce
+SECONDO_3=Insalata di quinoa
+CAFFEE_1=Espresso
+CAFFEE_2=Macchiato
+CAFFEE_3=Decaffeinato
+CAFFEE_4=Ginseng
