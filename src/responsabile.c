@@ -178,10 +178,8 @@ int main(int argc, char* argv[]) {
     printf("Creazione processi utenti...\n");
     for (int i = 0; i < config.NOF_USERS; i++) {
         pid_t pid = fork();
-        if (pid == 0) {
-            // Usa percorso assoluto dal current directory
+        if (pid == 0) {        
             execl("./bin/utente", "utente", argv[1], NULL);
-            // Se fallisce, prova percorso relativo
             perror("execl utente");
             printf("Tentativo fallito per utente %d\n", i);
             exit(1);
@@ -210,9 +208,9 @@ int main(int argc, char* argv[]) {
         
         // Giorno più lungo per permettere a tutti gli utenti di partecipare
         for (int minuto = 0; minuto < 15; minuto++) { // 15 minuti per giorno
-            usleep(config.N_NANO_SECS / 1000); // Usa la configurazione
+            usleep(config.N_NANO_SECS / 1000); 
             
-            if (minuto % 5 == 0) { // Refill ogni 5 minuti
+            if (minuto % 10 == 0) { // Refill ogni 10 minuti
                 refill_stazione(STAZIONE_PRIMI, shm, &config, semid);
                 refill_stazione(STAZIONE_SECONDI, shm, &config, semid);
                 printf("🔄 Refill stazioni al minuto %d\n", minuto);
@@ -239,7 +237,7 @@ int main(int argc, char* argv[]) {
     }
     
     printf("\nSimulazione completata dopo %d giorni\n", config.SIM_DURATION);
-    //stampa_statistiche_finali("TIMEOUT");
+    
     
     shm->simulazione_attiva = 0;
     

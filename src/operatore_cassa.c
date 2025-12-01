@@ -46,7 +46,7 @@ int main() {
     }
     
     srand(time(NULL) ^ getpid());
-    printf("Operatore cassa %d iniziato\n", getpid());
+    printf("Operatore cassa %d inizia\n", getpid());
     
     int pause_rimanenti = config.NOF_PAUSE;
     

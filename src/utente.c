@@ -59,18 +59,18 @@ int visita_stazione(int tipo_stazione, int sem_stazione, const char* nome_stazio
     
     // DEBUG: Stampa semaforo prima del tentativo
     int val_iniziale = semctl(semid, sem_stazione, GETVAL);
-    printf("🔍 Utente %d: semaforo %s valore iniziale = %d\n", getpid(), nome_stazione, val_iniziale);
+    printf("Utente %d: semaforo %s valore iniziale = %d\n", getpid(), nome_stazione, val_iniziale);
     
     double start_time = get_current_time();
     int tentativi = 0;
     int postazione_ottenuta = 0;
-    const int max_tentativi = 30; // Molti più tentativi
+    const int max_tentativi = 30; 
     
     while (tentativi < max_tentativi && shm->simulazione_attiva && !postazione_ottenuta) {
         struct sembuf op = {sem_stazione, -1, IPC_NOWAIT};
         if (semop(semid, &op, 1) == 0) {
             postazione_ottenuta = 1;
-            printf("✅ Utente %d: POSTAZIONE OTTENUTA alla stazione %s (tentativo %d)\n", 
+            printf("Utente %d: POSTAZIONE OTTENUTA alla stazione %s (tentativo %d)\n", 
                    getpid(), nome_stazione, tentativi + 1);
             break;
         }
@@ -83,13 +83,13 @@ int visita_stazione(int tipo_stazione, int sem_stazione, const char* nome_stazio
         // Debug ogni tentativo per PRIMI
         if (tipo_stazione == 0) {
             int val_corrente = semctl(semid, sem_stazione, GETVAL);
-            printf("⏳ Utente %d: attesa PRIMI (tentativo %d/%d, semaforo=%d)\n", 
+            printf("Utente %d: attesa PRIMI (tentativo %d/%d, semaforo=%d)\n", 
                    getpid(), tentativi, max_tentativi, val_corrente);
         }
     }
     
     if (!postazione_ottenuta) {
-        printf("❌ Utente %d: TIMEOUT stazione %s dopo %d tentativi\n", 
+        printf("Utente %d: TIMEOUT stazione %s dopo %d tentativi\n", 
                getpid(), nome_stazione, tentativi);
         return 0;
     }
@@ -113,7 +113,7 @@ int visita_stazione(int tipo_stazione, int sem_stazione, const char* nome_stazio
                 for (int i = 0; i < config.num_primi; i++) {
                     if (shm->porzioni_primi[i] > 0) {
                         shm->porzioni_primi[i]--;
-                        printf("🍝 Utente %d: ottenuto primo %d (rimanenti totali: %d)\n", 
+                        printf("Utente %d: ottenuto primo %d (rimanenti totali: %d)\n", 
                                getpid(), i+1, porzioni_totali - 1);
                         break;
                     }
@@ -125,7 +125,7 @@ int visita_stazione(int tipo_stazione, int sem_stazione, const char* nome_stazio
                 signal_semaphore(semid, SEM_STATISTICHE);
             } else {
                 servito = 0;
-                printf("😞 Utente %d: NESSUN primo disponibile (totali: %d)\n", getpid(), porzioni_totali);
+                printf("Utente %d: NESSUN primo disponibile (totali: %d)\n", getpid(), porzioni_totali);
             }
             signal_semaphore(semid, SEM_SHM);
             break;
@@ -144,7 +144,7 @@ int visita_stazione(int tipo_stazione, int sem_stazione, const char* nome_stazio
                 for (int i = 0; i < config.num_secondi; i++) {
                     if (shm->porzioni_secondi[i] > 0) {
                         shm->porzioni_secondi[i]--;
-                        printf("🍗 Utente %d: ottenuto secondo %d (rimanenti totali: %d)\n", 
+                        printf("Utente %d: ottenuto secondo %d (rimanenti totali: %d)\n", 
                                getpid(), i+1, porzioni_totali - 1);
                         break;
                     }
@@ -156,7 +156,7 @@ int visita_stazione(int tipo_stazione, int sem_stazione, const char* nome_stazio
                 signal_semaphore(semid, SEM_STATISTICHE);
             } else {
                 servito = 0;
-                printf("😞 Utente %d: NESSUN secondo disponibile (totali: %d)\n", getpid(), porzioni_totali);
+                printf("Utente %d: NESSUN secondo disponibile (totali: %d)\n", getpid(), porzioni_totali);
             }
             signal_semaphore(semid, SEM_SHM);
             break;
@@ -168,13 +168,13 @@ int visita_stazione(int tipo_stazione, int sem_stazione, const char* nome_stazio
             shm->piatti_coffee_totali++;
             shm->piatti_coffee_giornata++;
             signal_semaphore(semid, SEM_STATISTICHE);
-            printf("☕ Utente %d: caffè/dolce ottenuto\n", getpid());
+            printf("Utente %d: caffè/dolce ottenuto\n", getpid());
             break;
         }
             
         case 3: { // CASSA
             simulate_work(config.AVG_SRVC_CASSA, 20);
-            printf("💰 Utente %d: pagamento elaborato\n", getpid());
+            printf("Utente %d: pagamento elaborato\n", getpid());
             break;
         }
     }
@@ -195,7 +195,7 @@ int visita_stazione(int tipo_stazione, int sem_stazione, const char* nome_stazio
     
     // Libera postazione
     signal_semaphore(semid, sem_stazione);
-    printf("🔓 Utente %d: postazione %s liberata\n", getpid(), nome_stazione);
+    printf("Utente %d: postazione %s liberata\n", getpid(), nome_stazione);
     
     return servito;
 }
@@ -220,7 +220,7 @@ int main(int argc, char* argv[]) {
     }
     
     srand(time(NULL) ^ getpid());
-    printf("🎫 UTENTE %d CREATO\n", getpid());
+    printf("UTENTE %d CREATO\n", getpid());
     
     // Attesa che la simulazione inizi completamente
     int attesa_massima = 30;
@@ -230,14 +230,14 @@ int main(int argc, char* argv[]) {
     }
     
     if (shm->giorno_corrente == 0 || !shm->simulazione_attiva) {
-        printf("❌ Utente %d: simulazione non iniziata - terminazione\n", getpid());
+        printf("Utente %d: simulazione non iniziata - terminazione\n", getpid());
         cleanup();
         exit(0);
     }
     
-    printf("⏳ Utente %d: in attesa giorni simulazione...\n", getpid());
+    printf("Utente %d: in attesa giorni simulazione...\n", getpid());
     
-    // SEMPLIFICAZIONE RADICALE: Ogni utente partecipa a TUTTI i giorni
+    
     for (int giorno = 1; giorno <= config.SIM_DURATION && shm->simulazione_attiva; giorno++) {
         
         // Aspetta che il giorno corrente sia quello target
@@ -249,11 +249,11 @@ int main(int argc, char* argv[]) {
             break; // Simulazione terminata o saltata giorno
         }
         
-        printf("🚀 UTENTE %d: INIZIA GIORNATA %d\n", getpid(), giorno);
+        printf("UTENTE %d: INIZIA GIORNATA %d\n", getpid(), giorno);
         
         // Scegli menu per questo giorno
         int menu = scegli_menu();
-        printf("📋 Utente %d menu giorno %d: %s%s%s\n", getpid(), giorno,
+        printf("Utente %d menu giorno %d: %s%s%s\n", getpid(), giorno,
                (menu & 1) ? "PRIMO " : "",
                (menu & 2) ? "SECONDO " : "",
                (menu & 4) ? "CAFFE " : "");
@@ -263,9 +263,9 @@ int main(int argc, char* argv[]) {
         int secondi_ottenuti = 0;
         int coffee_ottenuti = 0;
         
-        // DEBUG: Stampa porzioni disponibili
+        
         wait_semaphore(semid, SEM_SHM);
-        printf("🔍 Utente %d giorno %d: porzioni PRIMI: [%d,%d,%d] SECONDI: [%d,%d,%d]\n", 
+        printf("Utente %d giorno %d: porzioni PRIMI: [%d,%d,%d] SECONDI: [%d,%d,%d]\n", 
                getpid(), giorno,
                shm->porzioni_primi[0], shm->porzioni_primi[1], shm->porzioni_primi[2],
                shm->porzioni_secondi[0], shm->porzioni_secondi[1], shm->porzioni_secondi[2]);
@@ -273,7 +273,7 @@ int main(int argc, char* argv[]) {
         
         // Visita stazioni in ordine logico
         if (menu & 1) {
-            printf("➡️  Utente %d giorno %d: tentativo accesso PRIMI\n", getpid(), giorno);
+            printf("Utente %d giorno %d: tentativo accesso PRIMI\n", getpid(), giorno);
             if (visita_stazione(0, SEM_POSTAZIONI_PRIMI, "PRIMI")) {
                 pasti_ottenuti++;
                 primi_ottenuti++;
@@ -281,7 +281,7 @@ int main(int argc, char* argv[]) {
         }
         
         if (menu & 2 && shm->simulazione_attiva) {
-            printf("➡️  Utente %d giorno %d: tentativo accesso SECONDI\n", getpid(), giorno);
+            printf("Utente %d giorno %d: tentativo accesso SECONDI\n", getpid(), giorno);
             if (visita_stazione(1, SEM_POSTAZIONI_SECONDI, "SECONDI")) {
                 pasti_ottenuti++;
                 secondi_ottenuti++;
@@ -289,19 +289,19 @@ int main(int argc, char* argv[]) {
         }
         
         if (menu & 4 && shm->simulazione_attiva) {
-            printf("➡️  Utente %d giorno %d: tentativo accesso COFFEE\n", getpid(), giorno);
+            printf("Utente %d giorno %d: tentativo accesso COFFEE\n", getpid(), giorno);
             if (visita_stazione(2, SEM_POSTAZIONI_COFFEE, "COFFEE")) {
                 pasti_ottenuti++;
                 coffee_ottenuti++;
             }
         }
         
-        printf("📊 Utente %d giorno %d: ottenuti %d pasti (%d primi, %d secondi, %d coffee)\n", 
+        printf("Utente %d giorno %d: ottenuti %d pasti (%d primi, %d secondi, %d coffee)\n", 
                getpid(), giorno, pasti_ottenuti, primi_ottenuti, secondi_ottenuti, coffee_ottenuti);
         
         // Vai alla cassa solo se hai ottenuto almeno un piatto
         if (pasti_ottenuti > 0 && shm->simulazione_attiva) {
-            printf("💰 Utente %d giorno %d: procede alla cassa con %d prodotti\n", getpid(), giorno, pasti_ottenuti);
+            printf("Utente %d giorno %d: procede alla cassa con %d prodotti\n", getpid(), giorno, pasti_ottenuti);
             if (visita_stazione(3, SEM_POSTAZIONI_CASSA, "CASSA")) {
                 // Aggiorna statistiche utente servito
                 wait_semaphore(semid, SEM_STATISTICHE);
@@ -311,7 +311,7 @@ int main(int argc, char* argv[]) {
             }
             
             // Cerca tavolo
-            printf("🍽️  Utente %d giorno %d: cerca tavolo...\n", getpid(), giorno);
+            printf("Utente %d giorno %d: cerca tavolo...\n", getpid(), giorno);
             wait_semaphore(semid, SEM_TAVOLI);
             wait_semaphore(semid, SEM_SHM);
 
@@ -321,10 +321,10 @@ int main(int argc, char* argv[]) {
                 signal_semaphore(semid, SEM_SHM);
                 signal_semaphore(semid, SEM_TAVOLI);
                 
-                printf("🪑 Utente %d giorno %d si siede a tavolo (tavoli rimanenti: %d)\n", 
+                printf("Utente %d giorno %d si siede a tavolo (tavoli rimanenti: %d)\n", 
                     getpid(), giorno, tavoli_rimanenti);
                 
-                // Simula consumo pasto (breve)
+                // Simula consumo pasto
                 sleep(1);
                 
                 // Libera tavolo
@@ -333,20 +333,20 @@ int main(int argc, char* argv[]) {
                 int nuovi_tavoli_liberi = shm->tavoli_liberi;
                 signal_semaphore(semid, SEM_SHM);
                 
-                printf("✅ Utente %d giorno %d ha finito di mangiare (tavoli liberi: %d)\n", 
+                printf("Utente %d giorno %d ha finito di mangiare (tavoli liberi: %d)\n", 
                     getpid(), giorno, nuovi_tavoli_liberi);
             } else {
                 signal_semaphore(semid, SEM_SHM);
                 signal_semaphore(semid, SEM_TAVOLI);
-                printf("🚶 Utente %d giorno %d: mangia in piedi\n", getpid(), giorno);
+                printf("Utente %d giorno %d: mangia in piedi\n", getpid(), giorno);
                 sleep(1);
             }
             
-            printf("🎉 Utente %d: giornata %d completata con successo\n", getpid(), giorno);
+            printf("Utente %d: giornata %d completata con successo\n", getpid(), giorno);
             
         } else {
             // Nessun piatto ottenuto
-            printf("😞 Utente %d giorno %d: esce senza aver mangiato\n", getpid(), giorno);
+            printf("Utente %d giorno %d: esce senza aver mangiato\n", getpid(), giorno);
             
             wait_semaphore(semid, SEM_STATISTICHE);
             shm->utenti_in_coda_fine_giornata++;
@@ -355,7 +355,7 @@ int main(int argc, char* argv[]) {
             signal_semaphore(semid, SEM_STATISTICHE);
         }
         
-        printf("🏁 UTENTE %d: TERMINATA GIORNATA %d\n", getpid(), giorno);
+        printf("UTENTE %d: TERMINATA GIORNATA %d\n", getpid(), giorno);
         
         // Breve pausa tra giorni
         if (giorno < config.SIM_DURATION) {
@@ -363,7 +363,7 @@ int main(int argc, char* argv[]) {
         }
     }
     
-    printf("🏁 UTENTE %d: TERMINATO dopo %d giorni\n", getpid(), config.SIM_DURATION);
+    printf("UTENTE %d: TERMINATO dopo %d giorni\n", getpid(), config.SIM_DURATION);
     cleanup();
     return 0;
 }

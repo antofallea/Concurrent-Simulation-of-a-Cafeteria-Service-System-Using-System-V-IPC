@@ -83,7 +83,7 @@ int main(int argc, char* argv[]) {
             signal_semaphore(semid, SEM_STATISTICHE);
             
             printf("Operatore primi %d: piatto servito (totale: %d)\n", getpid(), pasti_serviti);
-            // DEBUG: Stampa porzioni rimanenti
+           
             wait_semaphore(semid, SEM_SHM);
             printf("Operatore primi %d: porzioni rimanenti - ", getpid());
             for (int i = 0; i < config.num_primi; i++) {

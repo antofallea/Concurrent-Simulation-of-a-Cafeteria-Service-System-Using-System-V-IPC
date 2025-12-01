@@ -1,7 +1,7 @@
 #include "../include/stazioni.h"
 #include "../include/semafori.h"
 void inizializza_stazioni(Config* config, SharedData* shm) {
-    // Inizializza con porzioni REALISTICHE ma sufficienti
+    
     for (int i = 0; i < config->num_primi; i++) {
         shm->porzioni_primi[i] = config->AVG_REFILL_PRIMI;
     }
@@ -16,7 +16,7 @@ void inizializza_stazioni(Config* config, SharedData* shm) {
     shm->postazioni_cassa_libere = config->NOF_WK_SEATS_CASSA;
     shm->tavoli_liberi = config->NOF_TABLE_SEATS;
     
-    printf("🎯 STAZIONI INIZIALIZZATE: %d primi, %d secondi per tipo piatto\n", 
+    printf("STAZIONI INIZIALIZZATE: %d primi, %d secondi per tipo piatto\n", 
            config->AVG_REFILL_PRIMI, config->AVG_REFILL_SECONDI);
 }
 
@@ -49,7 +49,7 @@ void refill_stazione(TipoStazione stazione, SharedData* shm, Config* config, int
         max_porzioni = config->MAX_PORZIONI_PRIMI;
         refill_amount = config->AVG_REFILL_PRIMI;
         
-        printf("🔄 REFILL PRIMI: ");
+        printf("REFILL PRIMI: ");
         for (int i = 0; i < config->num_primi; i++) {
             int prima = porzioni[i];
             porzioni[i] += refill_amount;
@@ -65,7 +65,7 @@ void refill_stazione(TipoStazione stazione, SharedData* shm, Config* config, int
         max_porzioni = config->MAX_PORZIONI_SECONDI;
         refill_amount = config->AVG_REFILL_SECONDI;
         
-        printf("🔄 REFILL SECONDI: ");
+        printf("REFILL SECONDI: ");
         for (int i = 0; i < config->num_secondi; i++) {
             int prima = porzioni[i];
             porzioni[i] += refill_amount;

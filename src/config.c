@@ -9,6 +9,7 @@ int load_config(const char* filename, Config* config) {
         if (line[0] == '#' || line[0] == '\n') continue;
         
         char key[50], value[50];
+        //parsa riga di testo chiave=valore
         if (sscanf(line, "%[^=]=%s", key, value) == 2) {
             if (strcmp(key, "SIM_DURATION") == 0) config->SIM_DURATION = atoi(value);
             else if (strcmp(key, "N_NANO_SECS") == 0) config->N_NANO_SECS = atoi(value);
@@ -48,6 +49,7 @@ int load_menu(const char* filename, Config* config) {
         if (line[0] == '#' || line[0] == '\n') continue;
         
         char key[50], value[100];
+        //parsa riga di testo chiave=valore
         if (sscanf(line, "%[^=]=%[^\n]", key, value) == 2) {
             if (strcmp(key, "PRIMI") == 0) config->num_primi = atoi(value);
             else if (strcmp(key, "SECONDI") == 0) config->num_secondi = atoi(value);
