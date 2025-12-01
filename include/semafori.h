@@ -2,7 +2,7 @@
 #define SEMAFORI_H
 
 #include <sys/sem.h>
-#include "shared_memory.h"  // Include NUM_SEMAFORI
+#include "shared_memory.h"  
 
 #define SEM_KEY 0x5678
 

@@ -1,13 +1,12 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
-// Rimuovi la definizione duplicata di _GNU_SOURCE
-// #define _GNU_SOURCE
+
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>  // Aggiungi per getpid()
+#include <unistd.h>  
 
 typedef struct {
     int SIM_DURATION;

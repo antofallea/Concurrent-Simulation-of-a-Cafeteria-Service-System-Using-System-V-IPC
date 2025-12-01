@@ -4,7 +4,7 @@
 #include "config.h"
 
 #define SHM_KEY 0x1234
-#define NUM_SEMAFORI 9  // Spostato qui da semafori.h
+#define NUM_SEMAFORI 9  
 
 typedef struct {
     int simulazione_attiva;
