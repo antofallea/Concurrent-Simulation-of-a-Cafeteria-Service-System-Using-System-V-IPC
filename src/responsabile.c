@@ -224,7 +224,7 @@ int main(int argc, char* argv[]) {
                 exit(0);
             }
         }
-    
+        sleep(2);
         stampa_statistiche_giornaliere(giorno);
         inizializza_stazioni(&config, shm);
         
