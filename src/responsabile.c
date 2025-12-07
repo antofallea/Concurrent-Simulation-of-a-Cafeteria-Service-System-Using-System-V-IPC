@@ -216,15 +216,17 @@ int main(int argc, char* argv[]) {
                 printf("🔄 Refill stazioni al minuto %d\n", minuto);
             }
             
-            if (shm->utenti_in_coda_fine_giornata > config.OVERLOAD_THRESHOLD) {
+            
+        }
+        //Aspettiamo vari delay per far aggiornare
+        sleep(4);
+        if (shm->utenti_in_coda_fine_giornata > config.OVERLOAD_THRESHOLD) {
                 printf("OVERLOAD rilevato: %d utenti in coda\n", shm->utenti_in_coda_fine_giornata);
                 stampa_statistiche_finali("OVERLOAD");
                 termina_processi_figli();
                 cleanup();
                 exit(0);
             }
-        }
-        sleep(2);
         stampa_statistiche_giornaliere(giorno);
         inizializza_stazioni(&config, shm);
         
@@ -246,17 +248,11 @@ int main(int argc, char* argv[]) {
     
     termina_processi_figli();
 
-    if (shm->utenti_in_coda_fine_giornata > config.OVERLOAD_THRESHOLD) {
-            printf("OVERLOAD rilevato: %d utenti in coda\n", shm->utenti_in_coda_fine_giornata);
-            stampa_statistiche_finali("OVERLOAD");
-            termina_processi_figli();
-            cleanup();
-            exit(0);
-    }
-    else{
-        stampa_statistiche_finali("TIMEOUT");
-        cleanup();
-    }
+    
+    
+    stampa_statistiche_finali("TIMEOUT");
+    cleanup();
+    
     
     
     printf("=== SIMULAZIONE TERMINATA ===\n");
