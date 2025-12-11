@@ -17,7 +17,7 @@ echo
 echo "2. Test configurazione OVERLOAD:"
 make clean
 make
-./bin/responsabile config/config_overload.conf
+./run_simulation_overload.sh
 
 echo
 echo "=== TEST COMPLETATI ==="

@@ -301,14 +301,7 @@ int main(int argc, char* argv[]) {
         
         // Vai alla cassa solo se hai ottenuto almeno un piatto
         if (pasti_ottenuti > 0 && shm->simulazione_attiva) {
-            printf("Utente %d giorno %d: procede alla cassa con %d prodotti\n", getpid(), giorno, pasti_ottenuti);
-            if (visita_stazione(3, SEM_POSTAZIONI_CASSA, "CASSA")) {
-                // Aggiorna statistiche utente servito
-                wait_semaphore(semid, SEM_STATISTICHE);
-                shm->utenti_serviti_totali++;
-                shm->utenti_serviti_giornata++;
-                signal_semaphore(semid, SEM_STATISTICHE);
-            }
+            
             
             // Cerca tavolo
             printf("Utente %d giorno %d: cerca tavolo...\n", getpid(), giorno);
@@ -335,6 +328,15 @@ int main(int argc, char* argv[]) {
                 
                 printf("Utente %d giorno %d ha finito di mangiare (tavoli liberi: %d)\n", 
                     getpid(), giorno, nuovi_tavoli_liberi);
+
+                printf("Utente %d giorno %d: procede alla cassa con %d prodotti\n", getpid(), giorno, pasti_ottenuti);
+                if (visita_stazione(3, SEM_POSTAZIONI_CASSA, "CASSA")) {
+                    // Aggiorna statistiche utente servito
+                    wait_semaphore(semid, SEM_STATISTICHE);
+                    shm->utenti_serviti_totali++;
+                    shm->utenti_serviti_giornata++;
+                    signal_semaphore(semid, SEM_STATISTICHE);
+                }
             } else {
                 signal_semaphore(semid, SEM_SHM);
                 signal_semaphore(semid, SEM_TAVOLI);

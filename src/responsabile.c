@@ -60,7 +60,21 @@ void reset_semafori_giornalieri(int semid, Config* config) {
     semop(semid, ops, 4);
     printf("Semafori resettati per nuovo giorno\n");
 }
+/*
+    MANCANO
+    Tempo medio di attesa degli utenti (complessivo e per stazione)
 
+    Tempo medio di attesa giornaliero (complessivo e per stazione)
+
+    Numero di operatori attivi durante la giornata/simulazione
+
+    Numero medio di pause effettuate (giornaliero e totale)
+
+    Ricavo totale su tutta la simulazione e medio per giornata
+
+
+
+*/
 void stampa_statistiche_giornaliere(int giorno) {
     printf("\n=== STATISTICHE GIORNO %d ===\n", giorno);
     printf("Utenti serviti oggi: %d\n", shm->utenti_serviti_giornata);
@@ -205,7 +219,7 @@ int main(int argc, char* argv[]) {
         reset_semafori_giornalieri(semid, &config);
         shm->giorno_corrente = giorno;
         shm->utenti_in_coda_fine_giornata = 0;
-        
+
         // Giorno più lungo per permettere a tutti gli utenti di partecipare
         for (int minuto = 0; minuto < 15; minuto++) { // 15 minuti per giorno
             usleep(config.N_NANO_SECS / 1000); 
@@ -219,14 +233,15 @@ int main(int argc, char* argv[]) {
             
         }
         //Aspettiamo vari delay per far aggiornare
-        sleep(4);
+        sleep(10);
+        
         if (shm->utenti_in_coda_fine_giornata > config.OVERLOAD_THRESHOLD) {
                 printf("OVERLOAD rilevato: %d utenti in coda\n", shm->utenti_in_coda_fine_giornata);
                 stampa_statistiche_finali("OVERLOAD");
                 termina_processi_figli();
                 cleanup();
                 exit(0);
-            }
+        }
         stampa_statistiche_giornaliere(giorno);
         inizializza_stazioni(&config, shm);
         
