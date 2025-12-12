@@ -40,6 +40,7 @@ typedef struct {
     double ricavo_totale;
     double ricavo_giornata;
     
+    
     double tempo_attesa_totale;
     double tempo_attesa_primi;
     double tempo_attesa_secondi;

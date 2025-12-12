@@ -16,7 +16,11 @@ int semid;
 int msgid;
 Config config;
 
-
+double old_totale=0;
+double old_primi=0;
+double old_secondi=0;
+double old_coffe=0;
+double old_cassa=0;
 
 void cleanup() {
     printf("\n=== PULIZIA RISORSE ===\n");
@@ -62,19 +66,7 @@ void reset_semafori_giornalieri(int semid, Config* config) {
     semop(semid, ops, 4);
     printf("Semafori resettati per nuovo giorno\n");
 }
-/*
-    MANCANO
-    Tempo medio di attesa degli utenti (complessivo e per stazione)
 
-    Tempo medio di attesa giornaliero (complessivo e per stazione)
-
- 
-
-    
-
-
-
-*/
 void stampa_statistiche_giornaliere(int giorno) {
     printf("\n=== STATISTICHE GIORNO %d ===\n", giorno);
     printf("Utenti serviti oggi: %d\n", shm->utenti_serviti_giornata);
@@ -85,8 +77,18 @@ void stampa_statistiche_giornaliere(int giorno) {
     printf("Operatori attivi: %d\n", shm->operatori_attivi_giornata);
     printf("Pause effettuate: %d\n", shm->pause_giornata);
     printf("Ricavo giornaliero: €%.2f\n", shm->ricavo_giornata);
+    printf("Tempo di attesa stazione complessivo: %.2f\n", shm->tempo_attesa_totale-old_totale);
+    printf("Tempo di attesa stazione primi: %.2f\n", shm->tempo_attesa_primi-old_primi);
+    printf("Tempo di attesa stazione secondi: %.2f\n", shm->tempo_attesa_secondi-old_secondi);
+    printf("Tempo di attesa stazione coffe: %.2f\n", shm->tempo_attesa_coffee-old_coffe);
+    printf("Tempo di attesa stazione cassa: %.2f\n", shm->tempo_attesa_cassa-old_cassa);
 
-    
+    old_totale = shm->tempo_attesa_totale;
+    old_primi = shm->tempo_attesa_primi;
+    old_secondi = shm->tempo_attesa_secondi;
+    old_coffe = shm->tempo_attesa_coffee;
+    old_cassa = shm->tempo_attesa_cassa;
+
     shm->utenti_serviti_giornata = 0;
     shm->utenti_non_serviti_giornata = 0;
     shm->pause_giornata = 0;
@@ -116,6 +118,7 @@ void stampa_statistiche_finali(const char* causa_terminazione) {
     printf("Pause Totali %d\n",shm->pause_totali);
     printf("Ricavo medio per giornata: €%.2f\n", shm->ricavo_totale/config.SIM_DURATION);
     printf("Tempo di attesa complessivo totale: %.2f\n", shm->tempo_attesa_totale);
+
     printf("Tempo di attesa stazione primi: %.2f\n", shm->tempo_attesa_primi);
     printf("Tempo di attesa stazione secondi: %.2f\n", shm->tempo_attesa_secondi);
     printf("Tempo di attesa stazione coffe: %.2f\n", shm->tempo_attesa_coffee);
