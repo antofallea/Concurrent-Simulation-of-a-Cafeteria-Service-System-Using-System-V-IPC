@@ -29,19 +29,8 @@ Il sistema è composto da 6 tipi di processi distinti:
 
     utente - Simula il comportamento degli utenti della mensa
 
-2.2 Diagramma dei Processi
-text
-
-responsabile
-    │
-    ├── operatore_primi
-    ├── operatore_secondi
-    ├── operatore_coffee
-    ├── operatore_cassa
-    └── utente (multiple istanze)
 
 2.3 Flusso di un Utente
-text
 
 Utente → Sceglie Menu → PRIMI → SECONDI → COFFEE → CASSA → TAVOLO
 
@@ -49,33 +38,26 @@ Utente → Sceglie Menu → PRIMI → SECONDI → COFFEE → CASSA → TAVOLO
 3.1 Semafori Implementati
 
 Il sistema utilizza 9 semafori per la sincronizzazione:
-Semaforo	Tipo	Descrizione
-SEM_SHM	Mutex	Accesso alla memoria condivisa
-SEM_POSTAZIONI_PRIMI	Contatore	Postazioni disponibili primi (default: 3)
-SEM_POSTAZIONI_SECONDI	Contatore	Postazioni disponibili secondi (default: 3)
-SEM_POSTAZIONI_COFFEE	Contatore	Postazioni disponibili coffee (default: 2)
-SEM_POSTAZIONI_CASSA	Contatore	Postazioni disponibili cassa (default: 2)
-SEM_TAVOLI	Contatore	Tavoli disponibili (default: 10)
-SEM_REFILL_PRIMI	Mutex	Refill stazione primi
-SEM_REFILL_SECONDI	Mutex	Refill stazione secondi
-SEM_STATISTICHE	Mutex	Aggiornamento statistiche
+Semaforo	            Tipo	        Descrizione
+SEM_SHM	                Mutex	        Accesso alla memoria condivisa
+SEM_POSTAZIONI_PRIMI	Contatore	    Postazioni disponibili primi 
+SEM_POSTAZIONI_SECONDI	Contatore	    Postazioni disponibili secondi 
+SEM_POSTAZIONI_COFFEE	Contatore	    Postazioni disponibili coffee 
+SEM_POSTAZIONI_CASSA	Contatore	    Postazioni disponibili cassa 
+SEM_TAVOLI	            Contatore	    Tavoli disponibili 
+SEM_REFILL_PRIMI	    Mutex	        Refill stazione primi
+SEM_REFILL_SECONDI	    Mutex	        Refill stazione secondi
+SEM_STATISTICHE	        Mutex	        Aggiornamento statistiche
+
+
 3.2 Strategia di Sincronizzazione
 
-Accesso alle Postazioni:
-c
-
-// Pattern utilizzato per l'accesso alle risorse
-wait_semaphore(semid, SEM_POSTAZIONI_PRIMI);
-// Utilizza la risorsa
-signal_semaphore(semid, SEM_POSTAZIONI_PRIMI);
-
+Accesso alle Postazioni: tramite semafori
 Gestione Deadlock:
-
     Timeout sugli accessi alle stazioni (30 tentativi massimi)
-
     Liberazione ordinata delle risorse
-
     Controlli di consistenza dello stato
+
 
 4. Strutture Dati e IPC
 4.1 Memoria Condivisa
@@ -111,98 +93,41 @@ typedef struct {
 } SharedData;
 
 4.2 Code di Messaggi
+//DA IMPLEMENTARE
+Implementata nell'operatore_cassa ma non utilizzate nella versione base, lasciate per estensioni future (es. comunicazione specifica tra processi).
 
-Implementate ma non utilizzate nella versione base, lasciate per estensioni future (es. comunicazione specifica tra processi).
 4.3 Gestione delle Risorse IPC
 
-Chiavi IPC:
 
-    Memoria condivisa: 0x1234
-
-    Semafori: 0x5678
-
-    Code messaggi: 0x9ABC
-
-Cleanup:
-c
-
-void cleanup() {
-    detach_shared_memory(shm);
-    delete_semaphores();
-    delete_message_queue();
-    destroy_shared_memory();
-}
-
-5. Configurazione e Flessibilità
 5.1 Sistema di Configurazione
 
 Il sistema legge tutti i parametri da file di configurazione:
 
-config_timeout.conf:
-bash
+config_timeout.conf
+config_overload.conf
 
-SIM_DURATION=10
-NOF_WORKERS=4
-NOF_USERS=20
-NOF_WK_SEATS_PRIMI=2
-AVG_SRVC_PRIMI=2
-AVG_REFILL_PRIMI=10
-PRICE_PRIMI=3.50
-# ... altri parametri
-
-config_overload.conf:
-Configurazione specifica per testare la terminazione per overload.
 5.2 Menu Configurabile
 
 Il file menu.txt permette di definire le opzioni disponibili:
-bash
+
 
 PRIMI=3
 SECONDI=3
 CAFFEE=4
 PRIMO_1=Pasta al pomodoro
 PRIMO_2=Risotto ai funghi
-# ... altre voci
+
 
 6. Scelte Implementative
 6.1 Gestione degli Utenti
 
-Scelta: Ogni utente è un processo separato che partecipa a tutti i giorni della simulazione.
+Ogni utente è un processo separato che partecipa a tutti i giorni della simulazione.
 
-Motivazione:
 
-    Maggiore realismo nella simulazione
-
-    Migliore isolamento degli errori
-
-    Più fedele al scenario reale
-
-Implementazione:
-c
-
-for (int giorno = 1; giorno <= config.SIM_DURATION; giorno++) {
-    // Attende il giorno corrente
-    while (shm->giorno_corrente < giorno) {
-        usleep(100000);
-    }
-    // Esegue la giornata
-    giornata_utente(giorno);
-}
 
 6.2 Timeout e Gestione Errori
 
-Scelta: Implementazione di timeout espliciti su tutte le operazioni bloccanti.
-
-Motivazione:
-
-    Prevenzione deadlock
-
-    Maggiore robustezza del sistema
-
-    Comportamento più realistico
-
-Implementazione:
-c
+Implementazione di timeout espliciti su tutte le operazioni bloccanti per prevenzione deadlock.
 
 int tentativi = 0;
 while (tentativi < max_tentativi && !risorsa_ottenuta) {
@@ -224,11 +149,28 @@ Metriche raccolte:
 
     Piatti distribuiti per tipo
 
+    Operatori attivi
+
     Tempi di attesa medi
 
     Ricavi giornalieri e totali
 
     Pause operatori
+
+    printf("Utenti serviti oggi: %d\n", shm->utenti_serviti_giornata);
+    printf("Utenti non serviti oggi: %d\n", shm->utenti_non_serviti_giornata);
+    printf("Piatti primi distribuiti: %d\n", shm->piatti_primi_giornata);
+    printf("Piatti secondi distribuiti: %d\n", shm->piatti_secondi_giornata);
+    printf("Piatti coffee distribuiti: %d\n", shm->piatti_coffee_giornata);
+    printf("Operatori attivi: %d\n", shm->operatori_attivi_giornata);
+    printf("Pause effettuate: %d\n", shm->pause_giornata);
+    printf("Ricavo giornaliero: €%.2f\n", shm->ricavo_giornata);
+    printf("Tempo di attesa stazione complessivo: %.2f\n", shm->tempo_attesa_totale-old_totale);
+    printf("Tempo di attesa stazione primi: %.2f\n", shm->tempo_attesa_primi-old_primi);
+    printf("Tempo di attesa stazione secondi: %.2f\n", shm->tempo_attesa_secondi-old_secondi);
+    printf("Tempo di attesa stazione coffe: %.2f\n", shm->tempo_attesa_coffee-old_coffe);
+    printf("Tempo di attesa stazione cassa: %.2f\n", shm->tempo_attesa_cassa-old_cassa);
+
 
 7. Testing e Validazione
 7.1 Strategia di Testing
@@ -245,51 +187,8 @@ Test condotti:
 
 7.2 Script di Automazione
 
-run_simulation.sh:
-bash
+run_simulation.sh: per test Timeout
+run_simulation_overload.sh: per test overload
+test_completo.sh: per test sia Timeout e sia Overload
 
-#!/bin/bash
-# Pulisce risorse IPC esistenti
-ipcs -s | awk '{print $2}' | xargs -I {} ipcrm sem {} 2>/dev/null
-# Ricompila e esegue
-make clean && make
-./bin/responsabile config/config_timeout.conf
 
-7.3 Risultati Validatione
-
-Il sistema è stato validato su:
-
-    ✅ Correttezza: Nessun deadlock o race condition rilevata
-
-    ✅ Completezza: Tutte le statistiche richieste implementate
-
-    ✅ Robustezza: Gestione graceful di errori e timeout
-
-    ✅ Performance: Scalabilità fino a 20 utenti concorrenti
-
-8. Conclusioni
-8.1 Riepilogo Implementazione
-
-Il progetto implementa con successo tutti i requisiti della versione base (24/30):
-
-    ✅ Gestione concorrente di utenti e operatori
-
-    ✅ Sistema IPC completo (memoria condivisa, semafori, code messaggi)
-
-    ✅ Statistiche dettagliate e reporting
-
-    ✅ Configurazione flessibile da file
-
-    ✅ Terminazione per timeout e overload
-
-    ✅ Assenza di attesa attiva
-
-8.2 Punti di Forza
-
-    Architettura modulare: Facile estensione e manutenzione
-
-    Gestione errori robusta: Timeout e cleanup completi
-
-    Configurabilità: Tutti i parametri modificabili senza ricompilazione
-
-    Documentazione: Codice ben commentato e relazione completa
