@@ -16,6 +16,8 @@ int semid;
 int msgid;
 Config config;
 
+
+
 void cleanup() {
     printf("\n=== PULIZIA RISORSE ===\n");
     if (shm) detach_shared_memory(shm);
@@ -66,11 +68,9 @@ void reset_semafori_giornalieri(int semid, Config* config) {
 
     Tempo medio di attesa giornaliero (complessivo e per stazione)
 
-    Numero di operatori attivi durante la giornata/simulazione
+ 
 
-    Numero medio di pause effettuate (giornaliero e totale)
-
-    Ricavo totale su tutta la simulazione e medio per giornata
+    
 
 
 
@@ -85,6 +85,7 @@ void stampa_statistiche_giornaliere(int giorno) {
     printf("Operatori attivi: %d\n", shm->operatori_attivi_giornata);
     printf("Pause effettuate: %d\n", shm->pause_giornata);
     printf("Ricavo giornaliero: €%.2f\n", shm->ricavo_giornata);
+
     
     shm->utenti_serviti_giornata = 0;
     shm->utenti_non_serviti_giornata = 0;
@@ -112,6 +113,13 @@ void stampa_statistiche_finali(const char* causa_terminazione) {
     printf("Piatti secondi totali: %d\n", shm->piatti_secondi_totali);
     printf("Piatti coffee totali: %d\n", shm->piatti_coffee_totali);
     printf("Ricavo totale: €%.2f\n", shm->ricavo_totale);
+    printf("Pause Totali %d\n",shm->pause_totali);
+    printf("Ricavo medio per giornata: €%.2f\n", shm->ricavo_totale/config.SIM_DURATION);
+    printf("Tempo di attesa complessivo totale: %.2f\n", shm->tempo_attesa_totale);
+    printf("Tempo di attesa stazione primi: %.2f\n", shm->tempo_attesa_primi);
+    printf("Tempo di attesa stazione secondi: %.2f\n", shm->tempo_attesa_secondi);
+    printf("Tempo di attesa stazione coffe: %.2f\n", shm->tempo_attesa_coffee);
+    printf("Tempo di attesa stazione cassa: %.2f\n", shm->tempo_attesa_cassa);
 }
 
 int main(int argc, char* argv[]) {
