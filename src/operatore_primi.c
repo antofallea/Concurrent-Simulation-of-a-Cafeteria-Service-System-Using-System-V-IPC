@@ -72,28 +72,100 @@ int main(int argc, char* argv[]) {
         int in_pausa = 0;
         int cicli_servizio = 0;
         
-        while (!in_pausa && shm->simulazione_attiva && cicli_servizio < 5) {
+        while (!in_pausa && shm->simulazione_attiva && cicli_servizio < 8) {
             printf("Operatore primi %d: servizio %d in corso...\n", getpid(), cicli_servizio + 1);
+            
+            // ATTENDE ATTIVAMENTE un messaggio (bloccante)
+            MessaggioPiatto richiesta;
+            int msg_result = msgrcv(msgid, &richiesta, sizeof(MessaggioPiatto) - sizeof(long), 
+                                   MSG_TYPE_PRIMO, 0);
+            
+            if (msg_result == -1) {
+                if (errno == EINTR) {
+                    printf("Operatore primi %d: interrotto da segnale\n", getpid());
+                    continue;
+                } else if (errno == EIDRM) {
+                    printf("Operatore primi %d: coda cancellata, termino\n", getpid());
+                    break;
+                } else {
+                    perror("Operatore primi: errore ricezione messaggio");
+                    break;
+                }
+            }
+            
+            // MESSAGGIO RICEVUTO!
+            printf("Operatore primi %d: ricevuta richiesta da utente %d (piatto: %d, alternativo: %d)\n", 
+                   getpid(), richiesta.pid_utente, richiesta.piatto_scelto, richiesta.alternativo);
+            
+            // Simula il lavoro (SOLO se c'è messaggio)
             simulate_work(config.AVG_SRVC_PRIMI, 50);
             
-            wait_semaphore(semid, SEM_STATISTICHE);
-            shm->piatti_primi_totali++;
-            shm->piatti_primi_giornata++;
-            pasti_serviti++;
-            signal_semaphore(semid, SEM_STATISTICHE);
+            // CORREZIONE: Controlla disponibilità e SERVE IL PIATTO
+            int piatto_servito = 0;
+            int piatto_da_servire = richiesta.piatto_scelto;
             
-            printf("Operatore primi %d: piatto servito (totale: %d)\n", getpid(), pasti_serviti);
-           
             wait_semaphore(semid, SEM_SHM);
+            
+            // Verifica il piatto scelto dall'utente
+            if (piatto_da_servire < 0 || piatto_da_servire >= config.num_primi) {
+                piatto_da_servire = 0;  // Default al primo piatto se fuori range
+            }
+            
+            // Se il piatto scelto non è disponibile, prova l'alternativo
+            if (shm->porzioni_primi[piatto_da_servire] <= 0 && 
+                richiesta.alternativo >= 0 && richiesta.alternativo < config.num_primi &&
+                shm->porzioni_primi[richiesta.alternativo] > 0) {
+                piatto_da_servire = richiesta.alternativo;
+                printf("Operatore primi %d: piatto %d esaurito, uso alternativo %d\n",
+                       getpid(), richiesta.piatto_scelto, piatto_da_servire);
+            }
+            
+            // Servi il piatto
+            if (shm->porzioni_primi[piatto_da_servire] > 0) {
+                shm->porzioni_primi[piatto_da_servire]--;
+                piatto_servito = 1;
+                printf("Operatore primi %d: servito piatto %d all'utente %d (rimaste: %d)\n", 
+                       getpid(), piatto_da_servire, richiesta.pid_utente, 
+                       shm->porzioni_primi[piatto_da_servire]);
+            } else {
+                // Se neanche l'alternativo è disponibile, prova qualsiasi piatto disponibile
+                for (int i = 0; i < config.num_primi; i++) {
+                    if (shm->porzioni_primi[i] > 0) {
+                        shm->porzioni_primi[i]--;
+                        piatto_servito = 1;
+                        piatto_da_servire = i;
+                        printf("Operatore primi %d: piatto %d esaurito, servito piatto %d all'utente %d\n",
+                               getpid(), richiesta.piatto_scelto, i, richiesta.pid_utente);
+                        break;
+                    }
+                }
+            }
+            
+            // Debug: mostra porzioni rimanenti
             printf("Operatore primi %d: porzioni rimanenti - ", getpid());
             for (int i = 0; i < config.num_primi; i++) {
                 printf("[%d]=%d ", i, shm->porzioni_primi[i]);
             }
             printf("\n");
+            
             signal_semaphore(semid, SEM_SHM);
+            
+            if (piatto_servito) {
+                wait_semaphore(semid, SEM_STATISTICHE);
+                shm->piatti_primi_totali++;
+                shm->piatti_primi_giornata++;
+                pasti_serviti++;
+                signal_semaphore(semid, SEM_STATISTICHE);
+                
+                printf("Operatore primi %d: piatto servito (totale: %d)\n", getpid(), pasti_serviti);
+            } else {
+                printf("Operatore primi %d: NESSUN piatto disponibile per utente %d\n", 
+                       getpid(), richiesta.pid_utente);
+            }
+            
             cicli_servizio++;
             
-            if (pause_rimanenti > 0 && (rand() % 100) < 30) {
+            if (pause_rimanenti > 0 && pasti_serviti > 0 && (rand() % 100) < 30) {
                 in_pausa = 1;
                 pause_rimanenti--;
                 
@@ -112,7 +184,7 @@ int main(int argc, char* argv[]) {
                 break;
             }
             
-            usleep(500000);
+            usleep(100000);
         }
         
         if (!in_pausa) {

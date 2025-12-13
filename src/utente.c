@@ -5,6 +5,7 @@
 #include <signal.h>
 #include <sys/time.h>
 #include <sys/msg.h>
+#include <string.h>
 #include "../include/config.h"
 #include "../include/shared_memory.h"
 #include "../include/semafori.h"
@@ -27,8 +28,6 @@ void handle_signal(int sig) {
     cleanup();
     exit(0);
 }
-
-
 
 int scegli_menu() {
     int menu_scelto = 0;
@@ -65,7 +64,7 @@ int visita_stazione(int tipo_stazione, int sem_stazione, const char* nome_stazio
     double start_time = get_current_time();
     int tentativi = 0;
     int postazione_ottenuta = 0;
-    const int max_tentativi = 30; 
+    const int max_tentativi = 10;  // Ridotto per test
     
     while (tentativi < max_tentativi && shm->simulazione_attiva && !postazione_ottenuta) {
         struct sembuf op = {sem_stazione, -1, IPC_NOWAIT};
@@ -79,14 +78,7 @@ int visita_stazione(int tipo_stazione, int sem_stazione, const char* nome_stazio
         if (!shm->simulazione_attiva) break;
         
         tentativi++;
-        usleep(100000); // Solo 0.1 secondi tra tentativi
-        
-        // Debug ogni tentativo per PRIMI
-        if (tipo_stazione == 0) {
-            int val_corrente = semctl(semid, sem_stazione, GETVAL);
-            printf("Utente %d: attesa PRIMI (tentativo %d/%d, semaforo=%d)\n", 
-                   getpid(), tentativi, max_tentativi, val_corrente);
-        }
+        usleep(50000); // Solo 0.05 secondi tra tentativi (più veloce)
     }
     
     if (!postazione_ottenuta) {
@@ -95,92 +87,119 @@ int visita_stazione(int tipo_stazione, int sem_stazione, const char* nome_stazio
         return 0;
     }
     
-    // SERVIZIO - versione SEMPLIFICATA per test
-    int servito = 1;
+    int servito = 0;
+    int piatto_scelto = rand() % 3;  // Scegli un piatto casuale (0-2)
+    
+    // 1. INVIARE LA RICHIESTA ALL'OPERATORE
+    MessaggioPiatto richiesta;
     
     switch(tipo_stazione) {
-        case 0: { // PRIMI
-            simulate_work(config.AVG_SRVC_PRIMI, 50);
+        case 0: // PRIMI
+            richiesta.mtype = MSG_TYPE_PRIMO;
+            printf("Utente %d: invia richiesta PRIMI (piatto %d)\n", getpid(), piatto_scelto);
+            break;
+        case 1: // SECONDI
+            richiesta.mtype = MSG_TYPE_SECONDO;
+            printf("Utente %d: invia richiesta SECONDI (piatto %d)\n", getpid(), piatto_scelto);
+            break;
+        case 2: // COFFEE
+            richiesta.mtype = MSG_TYPE_COFFEE;
+            printf("Utente %d: invia richiesta COFFEE (piatto %d)\n", getpid(), piatto_scelto);
+            break;
+        case 3: // CASSA - qui non inviamo richiesta
+            break;
+    }
+    
+    if (tipo_stazione != 3) {  // Non inviare per la cassa
+        richiesta.pid_utente = getpid();
+        richiesta.piatto_scelto = piatto_scelto;
+        richiesta.alternativo = (piatto_scelto + 1) % 3;
+        
+        printf("Utente %d: DEBUG - prima di msgsnd per %s\n", getpid(), nome_stazione);
+        
+        // Invia la richiesta in modo BLOCCANTE per assicurarsi che arrivi
+        if (msgsnd(msgid, &richiesta, sizeof(MessaggioPiatto) - sizeof(long), 0) == -1) {
+            printf("Utente %d: ERRORE invio richiesta %s: %s\n", 
+                   getpid(), nome_stazione, strerror(errno));
             
-            // VERIFICA DISPONIBILITÀ - versione SEMPLIFICATA
+            // Libera postazione e esci
+            signal_semaphore(semid, sem_stazione);
+            return 0;
+        }
+        
+        printf("Utente %d: richiesta %s INVIATA con successo!\n", getpid(), nome_stazione);
+    }
+    
+    // 2. SIMULA TEMPO DI ATTESA PER IL SERVIZIO
+    switch(tipo_stazione) {
+        case 0: // PRIMI
+            simulate_work(config.AVG_SRVC_PRIMI, 30);  // Più breve per test
+            break;
+        case 1: // SECONDI
+            simulate_work(config.AVG_SRVC_MAIN_COURSE, 30);
+            break;
+        case 2: // COFFEE
+            simulate_work(config.AVG_SRVC_COFFEE, 20);
+            break;
+        case 3: // CASSA
+            simulate_work(config.AVG_SRVC_CASSA, 15);
+            break;
+    }
+    
+    // 3. VERIFICA SE IL PIATTO È STATO SERVITO (semplificato)
+    if (tipo_stazione != 3) {  // Non per la cassa
+        // Per primi e secondi, verifica se ci sono ancora porzioni
+        if (tipo_stazione == 0 || tipo_stazione == 1) {
             wait_semaphore(semid, SEM_SHM);
-            int porzioni_totali = 0;
-            for (int i = 0; i < config.num_primi; i++) {
-                porzioni_totali += shm->porzioni_primi[i];
-            }
             
-            if (porzioni_totali > 0) {
-                // Prendi il primo piatto disponibile
+            int porzioni_totali = 0;
+            if (tipo_stazione == 0) { // PRIMI
                 for (int i = 0; i < config.num_primi; i++) {
-                    if (shm->porzioni_primi[i] > 0) {
-                        shm->porzioni_primi[i]--;
-                        printf("Utente %d: ottenuto primo %d (rimanenti totali: %d)\n", 
-                               getpid(), i+1, porzioni_totali - 1);
-                        break;
-                    }
+                    porzioni_totali += shm->porzioni_primi[i];
                 }
-                
-                wait_semaphore(semid, SEM_STATISTICHE);
-                shm->piatti_primi_totali++;
-                shm->piatti_primi_giornata++;
-                signal_semaphore(semid, SEM_STATISTICHE);
-            } else {
-                servito = 0;
-                printf("Utente %d: NESSUN primo disponibile (totali: %d)\n", getpid(), porzioni_totali);
+            } else { // SECONDI
+                for (int i = 0; i < config.num_secondi; i++) {
+                    porzioni_totali += shm->porzioni_secondi[i];
+                }
             }
+            
             signal_semaphore(semid, SEM_SHM);
-            break;
-        }
-            
-        case 1: { // SECONDI
-            simulate_work(config.AVG_SRVC_MAIN_COURSE, 50);
-            
-            wait_semaphore(semid, SEM_SHM);
-            int porzioni_totali = 0;
-            for (int i = 0; i < config.num_secondi; i++) {
-                porzioni_totali += shm->porzioni_secondi[i];
-            }
             
             if (porzioni_totali > 0) {
-                for (int i = 0; i < config.num_secondi; i++) {
-                    if (shm->porzioni_secondi[i] > 0) {
-                        shm->porzioni_secondi[i]--;
-                        printf("Utente %d: ottenuto secondo %d (rimanenti totali: %d)\n", 
-                               getpid(), i+1, porzioni_totali - 1);
-                        break;
-                    }
-                }
+                servito = 1;
+                printf("Utente %d: %s servito (porzioni rimaste: %d)\n", 
+                       getpid(), nome_stazione, porzioni_totali - 1);
                 
+                // Aggiorna statistiche
                 wait_semaphore(semid, SEM_STATISTICHE);
-                shm->piatti_secondi_totali++;
-                shm->piatti_secondi_giornata++;
+                if (tipo_stazione == 0) {
+                    shm->piatti_primi_totali++;
+                    shm->piatti_primi_giornata++;
+                } else {
+                    shm->piatti_secondi_totali++;
+                    shm->piatti_secondi_giornata++;
+                }
                 signal_semaphore(semid, SEM_STATISTICHE);
             } else {
                 servito = 0;
-                printf("Utente %d: NESSUN secondo disponibile (totali: %d)\n", getpid(), porzioni_totali);
+                printf("Utente %d: %s non servito (esaurito)\n", getpid(), nome_stazione);
             }
-            signal_semaphore(semid, SEM_SHM);
-            break;
-        }
+        } else { // COFFEE - sempre disponibile
+            servito = 1;
+            printf("Utente %d: coffee/dolce servito\n", getpid());
             
-        case 2: { // COFFEE - sempre disponibile
-            simulate_work(config.AVG_SRVC_COFFEE, 80);
+            // Aggiorna statistiche
             wait_semaphore(semid, SEM_STATISTICHE);
             shm->piatti_coffee_totali++;
             shm->piatti_coffee_giornata++;
             signal_semaphore(semid, SEM_STATISTICHE);
-            printf("Utente %d: caffè/dolce ottenuto\n", getpid());
-            break;
         }
-            
-        case 3: { // CASSA
-            simulate_work(config.AVG_SRVC_CASSA, 20);
-            printf("Utente %d: pagamento elaborato\n", getpid());
-            break;
-        }
+    } else { // CASSA - sempre servito
+        servito = 1;
+        printf("Utente %d: pagamento completato\n", getpid());
     }
     
-    // Statistiche attesa
+    // 4. STATISTICHE TEMPO ATTESA
     double wait_time = get_current_time() - start_time;
     wait_semaphore(semid, SEM_STATISTICHE);
     shm->tempo_attesa_totale += wait_time;
@@ -194,7 +213,7 @@ int visita_stazione(int tipo_stazione, int sem_stazione, const char* nome_stazio
     }
     signal_semaphore(semid, SEM_STATISTICHE);
     
-    // Libera postazione
+    // 5. LIBERA POSTAZIONE
     signal_semaphore(semid, sem_stazione);
     printf("Utente %d: postazione %s liberata\n", getpid(), nome_stazione);
     
@@ -224,7 +243,7 @@ int main(int argc, char* argv[]) {
     printf("UTENTE %d CREATO\n", getpid());
     
     // Attesa che la simulazione inizi completamente
-    int attesa_massima = 30;
+    int attesa_massima = 10;  // Ridotto per test
     while (attesa_massima > 0 && (shm->giorno_corrente == 0 || !shm->simulazione_attiva)) {
         sleep(1);
         attesa_massima--;
@@ -264,14 +283,6 @@ int main(int argc, char* argv[]) {
         int secondi_ottenuti = 0;
         int coffee_ottenuti = 0;
         
-        
-        wait_semaphore(semid, SEM_SHM);
-        printf("Utente %d giorno %d: porzioni PRIMI: [%d,%d,%d] SECONDI: [%d,%d,%d]\n", 
-               getpid(), giorno,
-               shm->porzioni_primi[0], shm->porzioni_primi[1], shm->porzioni_primi[2],
-               shm->porzioni_secondi[0], shm->porzioni_secondi[1], shm->porzioni_secondi[2]);
-        signal_semaphore(semid, SEM_SHM);
-        
         // Visita stazioni in ordine logico
         if (menu & 1) {
             printf("Utente %d giorno %d: tentativo accesso PRIMI\n", getpid(), giorno);
@@ -302,8 +313,6 @@ int main(int argc, char* argv[]) {
         
         // Vai alla cassa solo se hai ottenuto almeno un piatto
         if (pasti_ottenuti > 0 && shm->simulazione_attiva) {
-            
-            
             // Cerca tavolo
             printf("Utente %d giorno %d: cerca tavolo...\n", getpid(), giorno);
             wait_semaphore(semid, SEM_TAVOLI);
@@ -330,52 +339,45 @@ int main(int argc, char* argv[]) {
                 printf("Utente %d giorno %d ha finito di mangiare (tavoli liberi: %d)\n", 
                     getpid(), giorno, nuovi_tavoli_liberi);
 
-                printf("Utente %d giorno %d: procede alla cassa con %d prodotti\n", getpid(), giorno, pasti_ottenuti);
-                MessaggioPagamento msg;
-                msg.mtype = MSG_TYPE_PAGAMENTO;
-                msg.pid_utente = getpid();
-                msg.num_primi = primi_ottenuti;  // Usa le variabili che hai già
-                msg.num_secondi = secondi_ottenuti;
-                msg.num_coffee = coffee_ottenuti;
-
-                // Calcola l'importo (puoi anche calcolarlo nel cassiere)
-                msg.importo = (primi_ottenuti * config.PRICE_PRIMI) +
-                            (secondi_ottenuti * config.PRICE_SECONDI) +
-                            (coffee_ottenuti * config.PRICE_COFFEE);
-
-                printf("Utente %d: invio pagamento alla coda: €%.2f (P:%d, S:%d, C:%d)\n",
-                    getpid(), msg.importo, msg.num_primi, msg.num_secondi, msg.num_coffee);
-
-                // Invia il messaggio (non bloccante per non bloccare l'utente)
-                if (msgsnd(msgid, &msg, sizeof(MessaggioPagamento) - sizeof(long), IPC_NOWAIT) == -1) {
-                    if (errno == EAGAIN) {
-                        
-                        printf("Utente %d: coda piena, riprovo...\n", getpid());
-                        // Riprova in modo bloccante per un tempo limitato
-                        int tentativi = 0;
-                        while (tentativi < 3 && msgsnd(msgid, &msg, sizeof(MessaggioPagamento) - sizeof(long), 0) == -1) {
-                            tentativi++;
-                            usleep(100000); // 0.1 secondi
-                        }
-                        if (tentativi >= 3) {
-                            printf("Utente %d: errore persistente nell'invio messaggio cassa\n", getpid());
-                        }
-                    } else {
-                        perror("Utente: errore invio messaggio cassa");
-                    }
-                }
+            }
+            // SEMPLIFICAZIONE: Salta tavolo per ora
+            //printf("Utente %d giorno %d: mangia in piedi (semplificato)\n", getpid(), giorno);
+            usleep(200000); // 0.2 secondi
+            
+            // Invia messaggio di pagamento
+            printf("Utente %d giorno %d: procede alla cassa\n", getpid(), giorno);
+            MessaggioPagamento msg;
+            msg.mtype = MSG_TYPE_PAGAMENTO;
+            msg.pid_utente = getpid();
+            msg.num_primi = primi_ottenuti;
+            msg.num_secondi = secondi_ottenuti;
+            msg.num_coffee = coffee_ottenuti;
+            
+            // Calcola l'importo
+            msg.importo = (primi_ottenuti * config.PRICE_PRIMI) +
+                        (secondi_ottenuti * config.PRICE_SECONDI) +
+                        (coffee_ottenuti * config.PRICE_COFFEE);
+            
+            printf("Utente %d: invio pagamento alla coda: €%.2f (P:%d, S:%d, C:%d)\n",
+                   getpid(), msg.importo, msg.num_primi, msg.num_secondi, msg.num_coffee);
+            
+            // Invia il messaggio (bloccante)
+            if (msgsnd(msgid, &msg, sizeof(MessaggioPagamento) - sizeof(long), 0) == -1) {
+                printf("Utente %d: errore invio messaggio cassa: %s\n", getpid(), strerror(errno));
+            } else {
+                printf("Utente %d: pagamento inviato con successo\n", getpid());
+                
+                // Visita la cassa
                 if (visita_stazione(3, SEM_POSTAZIONI_CASSA, "CASSA")) {
                     // Aggiorna statistiche utente servito
                     wait_semaphore(semid, SEM_STATISTICHE);
                     shm->utenti_serviti_totali++;
                     shm->utenti_serviti_giornata++;
+                    shm->ricavo_totale += msg.importo;
+                    shm->ricavo_giornata += msg.importo;
                     signal_semaphore(semid, SEM_STATISTICHE);
+                    printf("Utente %d: pagamento completato\n", getpid());
                 }
-            } else {
-                signal_semaphore(semid, SEM_SHM);
-                signal_semaphore(semid, SEM_TAVOLI);
-                printf("Utente %d giorno %d: mangia in piedi\n", getpid(), giorno);
-                sleep(1);
             }
             
             printf("Utente %d: giornata %d completata con successo\n", getpid(), giorno);
@@ -395,7 +397,7 @@ int main(int argc, char* argv[]) {
         
         // Breve pausa tra giorni
         if (giorno < config.SIM_DURATION) {
-            usleep(500000);
+            usleep(200000);  // Ridotto a 0.2 secondi
         }
     }
     

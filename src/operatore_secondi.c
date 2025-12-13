@@ -4,6 +4,8 @@
 #include <time.h>
 #include <signal.h>
 #include <sys/msg.h>
+#include <errno.h>
+#include <string.h>
 #include "../include/config.h"
 #include "../include/shared_memory.h"
 #include "../include/semafori.h"
@@ -16,11 +18,15 @@ int msgid;
 Config config;
 
 void cleanup() {
-    detach_shared_memory(shm);
+    if (shm) {
+        printf("Operatore secondi %d: detach shared memory\n", getpid());
+        detach_shared_memory(shm);
+    }
 }
 
 void handle_signal(int sig) {
-    (void)sig; 
+    (void)sig;
+    printf("Operatore secondi %d: segnale ricevuto, terminazione...\n", getpid());
     cleanup();
     exit(0);
 }
@@ -28,6 +34,8 @@ void handle_signal(int sig) {
 int main(int argc, char* argv[]) {
     signal(SIGINT, handle_signal);
     signal(SIGTERM, handle_signal);
+    
+    printf("Operatore secondi %d: avviato\n", getpid());
     
     const char* config_path = (argc > 1) ? argv[1] : "config/config_timeout.conf";
     if (load_config(config_path, &config) == -1) {
@@ -45,12 +53,15 @@ int main(int argc, char* argv[]) {
     }
     
     srand(time(NULL) ^ getpid());
-    printf("Operatore secondi %d iniziato\n", getpid());
-    
     int pause_rimanenti = config.NOF_PAUSE;
+    int pasti_serviti = 0;
     
     while (shm->simulazione_attiva) {
+        printf("Operatore secondi %d: in attesa di postazione...\n", getpid());
+        
         wait_semaphore(semid, SEM_POSTAZIONI_SECONDI);
+        
+        printf("Operatore secondi %d: postazione ottenuta!\n", getpid());
         
         wait_semaphore(semid, SEM_SHM);
         shm->postazioni_secondi_libere--;
@@ -58,21 +69,103 @@ int main(int argc, char* argv[]) {
         shm->operatori_attivi_totali++;
         signal_semaphore(semid, SEM_SHM);
         
-        printf("Operatore secondi %d occupa postazione\n", getpid());
-        
         int in_pausa = 0;
+        int cicli_servizio = 0;
         
-        while (!in_pausa && shm->simulazione_attiva) {
+        while (!in_pausa && shm->simulazione_attiva && cicli_servizio < 8) {
+            printf("Operatore secondi %d: servizio %d in corso...\n", getpid(), cicli_servizio + 1);
+            
+            // ATTENDE ATTIVAMENTE un messaggio (bloccante)
+            MessaggioPiatto richiesta;
+            int msg_result = msgrcv(msgid, &richiesta, sizeof(MessaggioPiatto) - sizeof(long), 
+                                   MSG_TYPE_SECONDO, 0);
+            
+            if (msg_result == -1) {
+                if (errno == EINTR) {
+                    printf("Operatore secondi %d: interrotto da segnale\n", getpid());
+                    continue;
+                } else if (errno == EIDRM) {
+                    printf("Operatore secondi %d: coda cancellata, termino\n", getpid());
+                    break;
+                } else {
+                    perror("Operatore secondi: errore ricezione messaggio");
+                    break;
+                }
+            }
+            
+            // MESSAGGIO RICEVUTO!
+            printf("Operatore secondi %d: ricevuta richiesta da utente %d (piatto: %d, alternativo: %d)\n", 
+                   getpid(), richiesta.pid_utente, richiesta.piatto_scelto, richiesta.alternativo);
+            
+            // Simula il lavoro (SOLO se c'è messaggio)
             simulate_work(config.AVG_SRVC_MAIN_COURSE, 50);
             
-            wait_semaphore(semid, SEM_STATISTICHE);
-            shm->piatti_secondi_totali++;
-            shm->piatti_secondi_giornata++;
-            signal_semaphore(semid, SEM_STATISTICHE);
+            // CORREZIONE: Controlla disponibilità e SERVE IL PIATTO
+            int piatto_servito = 0;
+            int piatto_da_servire = richiesta.piatto_scelto;
             
-            printf("Operatore secondi %d ha servito un piatto\n", getpid());
+            wait_semaphore(semid, SEM_SHM);
             
-            if (pause_rimanenti > 0 && (rand() % 100) < 20) {
+            // Verifica il piatto scelto dall'utente
+            if (piatto_da_servire < 0 || piatto_da_servire >= config.num_secondi) {
+                piatto_da_servire = 0;  // Default al primo piatto se fuori range
+            }
+            
+            // Se il piatto scelto non è disponibile, prova l'alternativo
+            if (shm->porzioni_secondi[piatto_da_servire] <= 0 && 
+                richiesta.alternativo >= 0 && richiesta.alternativo < config.num_secondi &&
+                shm->porzioni_secondi[richiesta.alternativo] > 0) {
+                piatto_da_servire = richiesta.alternativo;
+                printf("Operatore secondi %d: piatto %d esaurito, uso alternativo %d\n",
+                       getpid(), richiesta.piatto_scelto, piatto_da_servire);
+            }
+            
+            // Servi il piatto
+            if (shm->porzioni_secondi[piatto_da_servire] > 0) {
+                shm->porzioni_secondi[piatto_da_servire]--;
+                piatto_servito = 1;
+                printf("Operatore secondi %d: servito piatto %d all'utente %d (rimaste: %d)\n", 
+                       getpid(), piatto_da_servire, richiesta.pid_utente, 
+                       shm->porzioni_secondi[piatto_da_servire]);
+            } else {
+                // Se neanche l'alternativo è disponibile, prova qualsiasi piatto disponibile
+                for (int i = 0; i < config.num_secondi; i++) {
+                    if (shm->porzioni_secondi[i] > 0) {
+                        shm->porzioni_secondi[i]--;
+                        piatto_servito = 1;
+                        piatto_da_servire = i;
+                        printf("Operatore secondi %d: piatto %d esaurito, servito piatto %d all'utente %d\n",
+                               getpid(), richiesta.piatto_scelto, i, richiesta.pid_utente);
+                        break;
+                    }
+                }
+            }
+            
+            // Debug: mostra porzioni rimanenti
+            printf("Operatore secondi %d: porzioni rimanenti - ", getpid());
+            for (int i = 0; i < config.num_secondi; i++) {
+                printf("[%d]=%d ", i, shm->porzioni_secondi[i]);
+            }
+            printf("\n");
+            
+            signal_semaphore(semid, SEM_SHM);
+            
+            if (piatto_servito) {
+                wait_semaphore(semid, SEM_STATISTICHE);
+                shm->piatti_secondi_totali++;
+                shm->piatti_secondi_giornata++;
+                pasti_serviti++;
+                signal_semaphore(semid, SEM_STATISTICHE);
+                
+                printf("Operatore secondi %d: piatto servito (totale: %d)\n", getpid(), pasti_serviti);
+            } else {
+                printf("Operatore secondi %d: NESSUN piatto disponibile per utente %d\n", 
+                       getpid(), richiesta.pid_utente);
+            }
+            
+            cicli_servizio++;
+            
+            if (pause_rimanenti > 0 && pasti_serviti > 0 && (rand() % 100) < 20) {
                 in_pausa = 1;
                 pause_rimanenti--;
                 
@@ -85,11 +178,13 @@ int main(int argc, char* argv[]) {
                 shm->postazioni_secondi_libere++;
                 signal_semaphore(semid, SEM_SHM);
                 
-                printf("Operatore secondi %d in pausa (%d rimanenti)\n", getpid(), pause_rimanenti);
+                printf("Operatore secondi %d: pausa (%d rimanenti)\n", getpid(), pause_rimanenti);
                 sleep(rand() % 5 + 1);
-                printf("Operatore secondi %d ritorno dalla pausa\n", getpid());
+                printf("Operatore secondi %d: fine pausa\n", getpid());
                 break;
             }
+            
+            usleep(100000);
         }
         
         if (!in_pausa) {
@@ -97,11 +192,13 @@ int main(int argc, char* argv[]) {
             shm->postazioni_secondi_libere++;
             signal_semaphore(semid, SEM_SHM);
             signal_semaphore(semid, SEM_POSTAZIONI_SECONDI);
+            printf("Operatore secondi %d: postazione liberata\n", getpid());
         }
         
-        usleep(100000);
+        usleep(1000000);
     }
     
+    printf("Operatore secondi %d: terminato dopo %d pasti\n", getpid(), pasti_serviti);
     cleanup();
     return 0;
 }

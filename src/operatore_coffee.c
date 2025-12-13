@@ -4,6 +4,8 @@
 #include <time.h>
 #include <signal.h>
 #include <sys/msg.h>
+#include <errno.h>
+#include <string.h>
 #include "../include/config.h"
 #include "../include/shared_memory.h"
 #include "../include/semafori.h"
@@ -16,11 +18,15 @@ int msgid;
 Config config;
 
 void cleanup() {
-    detach_shared_memory(shm);
+    if (shm) {
+        printf("Operatore coffee %d: detach shared memory\n", getpid());
+        detach_shared_memory(shm);
+    }
 }
 
 void handle_signal(int sig) {
-    (void)sig; 
+    (void)sig;
+    printf("Operatore coffee %d: segnale ricevuto, terminazione...\n", getpid());
     cleanup();
     exit(0);
 }
@@ -28,6 +34,8 @@ void handle_signal(int sig) {
 int main(int argc, char* argv[]) {
     signal(SIGINT, handle_signal);
     signal(SIGTERM, handle_signal);
+    
+    printf("Operatore coffee %d: avviato\n", getpid());
     
     const char* config_path = (argc > 1) ? argv[1] : "config/config_timeout.conf";
     if (load_config(config_path, &config) == -1) {
@@ -45,12 +53,15 @@ int main(int argc, char* argv[]) {
     }
     
     srand(time(NULL) ^ getpid());
-    printf("Operatore coffee %d iniziato\n", getpid());
-    
     int pause_rimanenti = config.NOF_PAUSE;
+    int caffe_serviti = 0;
     
     while (shm->simulazione_attiva) {
+        printf("Operatore coffee %d: in attesa di postazione...\n", getpid());
+        
         wait_semaphore(semid, SEM_POSTAZIONI_COFFEE);
+        
+        printf("Operatore coffee %d: postazione ottenuta!\n", getpid());
         
         wait_semaphore(semid, SEM_SHM);
         shm->postazioni_coffee_libere--;
@@ -58,21 +69,50 @@ int main(int argc, char* argv[]) {
         shm->operatori_attivi_totali++;
         signal_semaphore(semid, SEM_SHM);
         
-        printf("Operatore coffee %d occupa postazione\n", getpid());
-        
         int in_pausa = 0;
+        int cicli_servizio = 0;
         
-        while (!in_pausa && shm->simulazione_attiva) {
+        while (!in_pausa && shm->simulazione_attiva && cicli_servizio < 10) {
+            printf("Operatore coffee %d: servizio %d in corso...\n", getpid(), cicli_servizio + 1);
+            
+            // ATTENDE ATTIVAMENTE un messaggio (bloccante)
+            MessaggioPiatto richiesta;
+            int msg_result = msgrcv(msgid, &richiesta, sizeof(MessaggioPiatto) - sizeof(long), 
+                                   MSG_TYPE_COFFEE, 0);
+            
+            if (msg_result == -1) {
+                if (errno == EINTR) {
+                    printf("Operatore coffee %d: interrotto da segnale\n", getpid());
+                    continue;
+                } else if (errno == EIDRM) {
+                    printf("Operatore coffee %d: coda cancellata, termino\n", getpid());
+                    break;
+                } else {
+                    perror("Operatore coffee: errore ricezione messaggio");
+                    break;
+                }
+            }
+            
+            // MESSAGGIO RICEVUTO!
+            printf("Operatore coffee %d: ricevuta richiesta da utente %d (piatto: %d)\n", 
+                   getpid(), richiesta.pid_utente, richiesta.piatto_scelto);
+            
+            // Simula il lavoro (SOLO se c'è messaggio)
             simulate_work(config.AVG_SRVC_COFFEE, 80);
             
+            // Coffee/dolce è sempre disponibile
             wait_semaphore(semid, SEM_STATISTICHE);
             shm->piatti_coffee_totali++;
             shm->piatti_coffee_giornata++;
+            caffe_serviti++;
             signal_semaphore(semid, SEM_STATISTICHE);
             
-            printf("Operatore coffee %d ha servito un caffè/dolce\n", getpid());
+            printf("Operatore coffee %d: caffè/dolce servito (totale: %d) all'utente %d\n", 
+                   getpid(), caffe_serviti, richiesta.pid_utente);
             
-            if (pause_rimanenti > 0 && (rand() % 100) < 15) {
+            cicli_servizio++;
+            
+            if (pause_rimanenti > 0 && caffe_serviti > 0 && (rand() % 100) < 15) {
                 in_pausa = 1;
                 pause_rimanenti--;
                 
@@ -85,11 +125,13 @@ int main(int argc, char* argv[]) {
                 shm->postazioni_coffee_libere++;
                 signal_semaphore(semid, SEM_SHM);
                 
-                printf("Operatore coffee %d in pausa (%d rimanenti)\n", getpid(), pause_rimanenti);
+                printf("Operatore coffee %d: pausa (%d rimanenti)\n", getpid(), pause_rimanenti);
                 sleep(rand() % 3 + 1);
-                printf("Operatore coffee %d ritorno dalla pausa\n", getpid());
+                printf("Operatore coffee %d: fine pausa\n", getpid());
                 break;
             }
+            
+            usleep(100000);
         }
         
         if (!in_pausa) {
@@ -97,11 +139,13 @@ int main(int argc, char* argv[]) {
             shm->postazioni_coffee_libere++;
             signal_semaphore(semid, SEM_SHM);
             signal_semaphore(semid, SEM_POSTAZIONI_COFFEE);
+            printf("Operatore coffee %d: postazione liberata\n", getpid());
         }
         
-        usleep(100000);
+        usleep(1000000);
     }
     
+    printf("Operatore coffee %d: terminato dopo %d caffè/dolci\n", getpid(), caffe_serviti);
     cleanup();
     return 0;
 }

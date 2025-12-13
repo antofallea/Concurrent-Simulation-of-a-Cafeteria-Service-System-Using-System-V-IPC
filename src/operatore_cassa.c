@@ -5,6 +5,7 @@
 #include <signal.h>
 #include <sys/msg.h>
 #include <errno.h>
+#include <string.h>
 #include "../include/config.h"
 #include "../include/shared_memory.h"
 #include "../include/semafori.h"
@@ -17,11 +18,15 @@ int msgid;
 Config config;
 
 void cleanup() {
-    detach_shared_memory(shm);
+    if (shm) {
+        printf("Operatore cassa %d: detach shared memory\n", getpid());
+        detach_shared_memory(shm);
+    }
 }
 
 void handle_signal(int sig) {
     (void)sig;
+    printf("Operatore cassa %d: segnale ricevuto, terminazione...\n", getpid());
     cleanup();
     exit(0);
 }
@@ -29,6 +34,8 @@ void handle_signal(int sig) {
 int main(int argc, char* argv[]) {
     signal(SIGINT, handle_signal);
     signal(SIGTERM, handle_signal);
+    
+    printf("Operatore cassa %d: avviato\n", getpid());
     
     const char* config_path = (argc > 1) ? argv[1] : "config/config_timeout.conf";
     if (load_config(config_path, &config) == -1) {
@@ -46,13 +53,15 @@ int main(int argc, char* argv[]) {
     }
     
     srand(time(NULL) ^ getpid());
-    printf("Operatore cassa %d inizia\n", getpid());
-    
     int pause_rimanenti = config.NOF_PAUSE;
     int clienti_serviti = 0;
     
     while (shm->simulazione_attiva) {
+        printf("Operatore cassa %d: in attesa di postazione...\n", getpid());
+        
         wait_semaphore(semid, SEM_POSTAZIONI_CASSA);
+        
+        printf("Operatore cassa %d: postazione ottenuta!\n", getpid());
         
         wait_semaphore(semid, SEM_SHM);
         shm->postazioni_cassa_libere--;
@@ -60,33 +69,35 @@ int main(int argc, char* argv[]) {
         shm->operatori_attivi_totali++;
         signal_semaphore(semid, SEM_SHM);
         
-        printf("Operatore cassa %d occupa postazione\n", getpid());
-        
         int in_pausa = 0;
         int cicli_senza_messaggi = 0;
-        const int MAX_CICLI_SENZA_MESSAGGI = 10;
+        const int MAX_CICLI_SENZA_MESSAGGI = 15;
         
         while (!in_pausa && shm->simulazione_attiva && 
                cicli_senza_messaggi < MAX_CICLI_SENZA_MESSAGGI) {
             
-            // PROVA a ricevere messaggio (non bloccante)
+            printf("Operatore cassa %d: in attesa pagamento (ciclo %d/%d)...\n", 
+                   getpid(), cicli_senza_messaggi + 1, MAX_CICLI_SENZA_MESSAGGI);
+            
+            // ATTENDE ATTIVAMENTE un messaggio di pagamento (bloccante)
             MessaggioPagamento msg;
             int msg_result = msgrcv(msgid, &msg, sizeof(MessaggioPagamento) - sizeof(long), 
-                                   MSG_TYPE_PAGAMENTO, IPC_NOWAIT);
+                                   MSG_TYPE_PAGAMENTO, 0);
             
             if (msg_result == -1) {
-                if (errno == ENOMSG) {
-                    // Nessun messaggio disponibile
-                    cicli_senza_messaggi++;
-                    printf("Operatore cassa %d: nessun messaggio (ciclo %d/%d)\n", 
-                           getpid(), cicli_senza_messaggi, MAX_CICLI_SENZA_MESSAGGI);
-                    usleep(300000); // Attendi 0.3 secondi
+                if (errno == EINTR) {
+                    // Interrotto da segnale
+                    printf("Operatore cassa %d: interrotto da segnale\n", getpid());
                     continue;
-                } else if (errno == EINTR) {
-                    continue; // Interrotto da segnale
+                } else if (errno == EIDRM) {
+                    // Coda cancellata
+                    printf("Operatore cassa %d: coda cancellata, termino\n", getpid());
+                    break;
                 } else {
                     perror("Operatore cassa: errore ricezione messaggio");
-                    break;
+                    cicli_senza_messaggi++;
+                    usleep(100000);  // Attendi 0.1 secondi
+                    continue;
                 }
             }
             
@@ -131,9 +142,9 @@ int main(int argc, char* argv[]) {
                 shm->postazioni_cassa_libere++;
                 signal_semaphore(semid, SEM_SHM);
                 
-                printf("Operatore cassa %d in pausa (%d rimanenti)\n", getpid(), pause_rimanenti);
+                printf("Operatore cassa %d: pausa (%d rimanenti)\n", getpid(), pause_rimanenti);
                 sleep(rand() % 3 + 1);
-                printf("Operatore cassa %d ritorno dalla pausa\n", getpid());
+                printf("Operatore cassa %d: fine pausa\n", getpid());
                 break;
             }
             
@@ -145,9 +156,10 @@ int main(int argc, char* argv[]) {
             shm->postazioni_cassa_libere++;
             signal_semaphore(semid, SEM_SHM);
             signal_semaphore(semid, SEM_POSTAZIONI_CASSA);
+            printf("Operatore cassa %d: postazione liberata\n", getpid());
         }
         
-        usleep(100000);
+        usleep(1000000);
     }
     
     printf("Operatore cassa %d: terminato dopo %d clienti serviti\n", getpid(), clienti_serviti);
