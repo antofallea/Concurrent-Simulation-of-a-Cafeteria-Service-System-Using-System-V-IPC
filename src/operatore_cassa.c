@@ -4,6 +4,7 @@
 #include <time.h>
 #include <signal.h>
 #include <sys/msg.h>
+#include <errno.h>
 #include "../include/config.h"
 #include "../include/shared_memory.h"
 #include "../include/semafori.h"
@@ -25,15 +26,14 @@ void handle_signal(int sig) {
     exit(0);
 }
 
-int main() {
+int main(int argc, char* argv[]) {
     signal(SIGINT, handle_signal);
     signal(SIGTERM, handle_signal);
     
-    if (load_config("config/config_timeout.conf", &config) == -1) {
-        if (load_config("../config/config_timeout.conf", &config) == -1) {
-            printf("Operatore %d: errore caricamento configurazione\n", getpid());
-            exit(1);
-        }
+    const char* config_path = (argc > 1) ? argv[1] : "config/config_timeout.conf";
+    if (load_config(config_path, &config) == -1) {
+        printf("Operatore cassa %d: errore caricamento configurazione\n", getpid());
+        exit(1);
     }
     
     shm = attach_shared_memory();
@@ -49,6 +49,7 @@ int main() {
     printf("Operatore cassa %d inizia\n", getpid());
     
     int pause_rimanenti = config.NOF_PAUSE;
+    int clienti_serviti = 0;
     
     while (shm->simulazione_attiva) {
         wait_semaphore(semid, SEM_POSTAZIONI_CASSA);
@@ -62,15 +63,48 @@ int main() {
         printf("Operatore cassa %d occupa postazione\n", getpid());
         
         int in_pausa = 0;
+        int cicli_senza_messaggi = 0;
+        const int MAX_CICLI_SENZA_MESSAGGI = 10;
         
-        while (!in_pausa && shm->simulazione_attiva) {
+        while (!in_pausa && shm->simulazione_attiva && 
+               cicli_senza_messaggi < MAX_CICLI_SENZA_MESSAGGI) {
+            
+            // PROVA a ricevere messaggio (non bloccante)
+            MessaggioPagamento msg;
+            int msg_result = msgrcv(msgid, &msg, sizeof(MessaggioPagamento) - sizeof(long), 
+                                   MSG_TYPE_PAGAMENTO, IPC_NOWAIT);
+            
+            if (msg_result == -1) {
+                if (errno == ENOMSG) {
+                    // Nessun messaggio disponibile
+                    cicli_senza_messaggi++;
+                    printf("Operatore cassa %d: nessun messaggio (ciclo %d/%d)\n", 
+                           getpid(), cicli_senza_messaggi, MAX_CICLI_SENZA_MESSAGGI);
+                    usleep(300000); // Attendi 0.3 secondi
+                    continue;
+                } else if (errno == EINTR) {
+                    continue; // Interrotto da segnale
+                } else {
+                    perror("Operatore cassa: errore ricezione messaggio");
+                    break;
+                }
+            }
+            
+            // Reset contatore se abbiamo ricevuto un messaggio
+            cicli_senza_messaggi = 0;
+            
+            printf("Operatore cassa %d: ricevuto pagamento da utente %d\n", 
+                   getpid(), msg.pid_utente);
+            printf("  - Primi: %d, Secondi: %d, Coffee: %d, Importo: €%.2f\n",
+                   msg.num_primi, msg.num_secondi, msg.num_coffee, msg.importo);
+            
+            // Simula il tempo di elaborazione
             simulate_work(config.AVG_SRVC_CASSA, 20);
             
-            double importo = 0;
-            if (rand() % 100 < 80) importo += config.PRICE_PRIMI;
-            if (rand() % 100 < 70) importo += config.PRICE_SECONDI;
-            if (rand() % 100 < 40) importo += config.PRICE_COFFEE;
+            // Usa l'importo dal messaggio
+            double importo = msg.importo;
             
+            // Aggiorna statistiche
             wait_semaphore(semid, SEM_STATISTICHE);
             shm->ricavo_totale += importo;
             shm->ricavo_giornata += importo;
@@ -78,9 +112,13 @@ int main() {
             shm->utenti_serviti_giornata++;
             signal_semaphore(semid, SEM_STATISTICHE);
             
-            printf("Operatore cassa %d ha processato pagamento: €%.2f\n", getpid(), importo);
+            printf("Operatore cassa %d: processato pagamento utente %d: €%.2f\n", 
+                   getpid(), msg.pid_utente, importo);
             
-            if (pause_rimanenti > 0 && (rand() % 100) < 10) {
+            clienti_serviti++;
+            
+            // Logica pausa
+            if (pause_rimanenti > 0 && clienti_serviti > 0 && (rand() % 100) < 10) {
                 in_pausa = 1;
                 pause_rimanenti--;
                 
@@ -98,6 +136,8 @@ int main() {
                 printf("Operatore cassa %d ritorno dalla pausa\n", getpid());
                 break;
             }
+            
+            usleep(50000); // Piccola pausa tra clienti
         }
         
         if (!in_pausa) {
@@ -110,6 +150,7 @@ int main() {
         usleep(100000);
     }
     
+    printf("Operatore cassa %d: terminato dopo %d clienti serviti\n", getpid(), clienti_serviti);
     cleanup();
     return 0;
 }

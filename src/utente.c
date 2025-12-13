@@ -11,6 +11,7 @@
 #include "../include/message_queue.h"
 #include "../include/stazioni.h"
 #include "../include/utils.h"
+#include <errno.h>
 
 SharedData* shm;
 int semid;
@@ -330,6 +331,39 @@ int main(int argc, char* argv[]) {
                     getpid(), giorno, nuovi_tavoli_liberi);
 
                 printf("Utente %d giorno %d: procede alla cassa con %d prodotti\n", getpid(), giorno, pasti_ottenuti);
+                MessaggioPagamento msg;
+                msg.mtype = MSG_TYPE_PAGAMENTO;
+                msg.pid_utente = getpid();
+                msg.num_primi = primi_ottenuti;  // Usa le variabili che hai già
+                msg.num_secondi = secondi_ottenuti;
+                msg.num_coffee = coffee_ottenuti;
+
+                // Calcola l'importo (puoi anche calcolarlo nel cassiere)
+                msg.importo = (primi_ottenuti * config.PRICE_PRIMI) +
+                            (secondi_ottenuti * config.PRICE_SECONDI) +
+                            (coffee_ottenuti * config.PRICE_COFFEE);
+
+                printf("Utente %d: invio pagamento alla coda: €%.2f (P:%d, S:%d, C:%d)\n",
+                    getpid(), msg.importo, msg.num_primi, msg.num_secondi, msg.num_coffee);
+
+                // Invia il messaggio (non bloccante per non bloccare l'utente)
+                if (msgsnd(msgid, &msg, sizeof(MessaggioPagamento) - sizeof(long), IPC_NOWAIT) == -1) {
+                    if (errno == EAGAIN) {
+                        
+                        printf("Utente %d: coda piena, riprovo...\n", getpid());
+                        // Riprova in modo bloccante per un tempo limitato
+                        int tentativi = 0;
+                        while (tentativi < 3 && msgsnd(msgid, &msg, sizeof(MessaggioPagamento) - sizeof(long), 0) == -1) {
+                            tentativi++;
+                            usleep(100000); // 0.1 secondi
+                        }
+                        if (tentativi >= 3) {
+                            printf("Utente %d: errore persistente nell'invio messaggio cassa\n", getpid());
+                        }
+                    } else {
+                        perror("Utente: errore invio messaggio cassa");
+                    }
+                }
                 if (visita_stazione(3, SEM_POSTAZIONI_CASSA, "CASSA")) {
                     // Aggiorna statistiche utente servito
                     wait_semaphore(semid, SEM_STATISTICHE);
