@@ -93,8 +93,24 @@ typedef struct {
 } SharedData;
 
 4.2 Code di Messaggi
-//DA IMPLEMENTARE
-Implementata nell'operatore_cassa ma non utilizzate nella versione base, lasciate per estensioni future (es. comunicazione specifica tra processi).
+Sono state implementate 2 tipi di code di messaggi:
+
+1. Code di richiesta pasti (MSG_TYPE_PRIMO, MSG_TYPE_SECONDO, MSG_TYPE_COFFEE):
+   - Struttura: `MessaggioPiatto`
+   - Campo `pid_utente`: identifica il richiedente
+   - Campo `piatto_scelto`: piatto preferito (0-2)
+   - Campo `alternativo`: alternativa se il primo non disponibile
+
+2. Code di pagamento (MSG_TYPE_PAGAMENTO):
+   - Struttura: `MessaggioPagamento`
+   - Contiene: numero di primi, secondi, coffee e importo totale
+   - I messaggi sono inviati bloccanti (`msgsnd` senza IPC_NOWAIT)
+   - Gli operatori attendono bloccanti (`msgrcv` senza IPC_NOWAIT)
+
+- Code separate per tipo per evitare conflitti
+- Messaggi bloccanti per sincronizzazione naturale
+- Timeout gestiti a livello superiore (non nelle code)
+
 
 4.3 Gestione delle Risorse IPC
 

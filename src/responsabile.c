@@ -123,6 +123,13 @@ void stampa_statistiche_finali(const char* causa_terminazione) {
     printf("Tempo di attesa stazione secondi: %.2f\n", shm->tempo_attesa_secondi);
     printf("Tempo di attesa stazione coffe: %.2f\n", shm->tempo_attesa_coffee);
     printf("Tempo di attesa stazione cassa: %.2f\n", shm->tempo_attesa_cassa);
+    /*
+    "numero di piatti avanzati totali e per tipo" - non calcolato
+
+    "numero di piatti avanzati in media al giorno" - non calcolato
+
+    "numero di operatori attivi durante la simulazione" - parzialmente (solo giornata)
+    */
 }
 
 int main(int argc, char* argv[]) {
@@ -182,6 +189,10 @@ int main(int argc, char* argv[]) {
     for (int i = 0; i < config.NOF_WORKERS; i++) {
         pid_t pid = fork();
         if (pid == 0) {
+            /*
+            "all'inizio della giornata, gli operatori sono associati a una stazione dal responsabile_mensa 
+            che assegna sempre almeno un operatore a ciascuna stazione, e poi utilizza come criterio preferenziale 
+            quello di assegnare più operatori a mansioni il cui tempo medio di svolgimento (AVG_SRVC.*) è più alto"*/
             if (i % 4 == 0) {
                 execl("./bin/operatore_primi", "operatore_primi", argv[1], NULL);
             } else if (i % 4 == 1) {
@@ -214,10 +225,11 @@ int main(int argc, char* argv[]) {
             perror("fork utenti");
         }
     }
-    
+    //Aspetto avvio processi
     printf("Attendendo avvio processi...\n");
-    sleep(3);
-
+    sleep(5);
+    shm->simulazione_attiva = 1;  // Flag di inizio
+    sleep(1);  // Attendo che tutti vedano il flag
     wait_semaphore(semid, SEM_SHM);
     shm->giorno_corrente = 1;
     shm->utenti_in_coda_fine_giornata = 0;
