@@ -5,6 +5,8 @@
 #include <signal.h>
 #include <time.h>
 #include <sys/msg.h>
+#include <string.h>
+#include <ctype.h>
 #include "../include/config.h"
 #include "../include/shared_memory.h"
 #include "../include/semafori.h"
@@ -21,6 +23,24 @@ double old_primi=0;
 double old_secondi=0;
 double old_coffe=0;
 double old_cassa=0;
+
+// Struttura per configurazione stazioni
+typedef struct {
+    char nome[20];
+    float avg_srvc;
+    int indice_originale;
+} StazioneConfig;
+
+// Prototipi funzioni
+void cleanup();
+void handle_signal(int sig);
+void termina_processi_figli();
+void reset_semafori_giornalieri(int semid, Config* config);
+void stampa_statistiche_giornaliere(int giorno);
+void stampa_statistiche_finali(const char* causa_terminazione);
+int leggi_config_avg_srvc(const char* filename, float* avg_primi, float* avg_secondi, 
+                         float* avg_coffee, float* avg_cassa);
+int compara_config(const void* a, const void* b);
 
 void cleanup() {
     printf("\n=== PULIZIA RISORSE ===\n");
@@ -74,7 +94,6 @@ void stampa_statistiche_giornaliere(int giorno) {
     printf("Piatti primi distribuiti: %d\n", shm->piatti_primi_giornata);
     printf("Piatti secondi distribuiti: %d\n", shm->piatti_secondi_giornata);
     printf("Piatti coffee distribuiti: %d\n", shm->piatti_coffee_giornata);
-    printf("Operatori attivi: %d\n", shm->operatori_attivi_giornata);
     printf("Pause effettuate: %d\n", shm->pause_giornata);
     printf("Ricavo giornaliero: €%.2f\n", shm->ricavo_giornata);
     printf("Tempo di attesa stazione complessivo: %.2f\n", shm->tempo_attesa_totale-old_totale);
@@ -82,6 +101,8 @@ void stampa_statistiche_giornaliere(int giorno) {
     printf("Tempo di attesa stazione secondi: %.2f\n", shm->tempo_attesa_secondi-old_secondi);
     printf("Tempo di attesa stazione coffe: %.2f\n", shm->tempo_attesa_coffee-old_coffe);
     printf("Tempo di attesa stazione cassa: %.2f\n", shm->tempo_attesa_cassa-old_cassa);
+    printf("Numero Operatori Attivi in giornata: %d\n",shm->operatori_attivi_giornata);
+
 
     old_totale = shm->tempo_attesa_totale;
     old_primi = shm->tempo_attesa_primi;
@@ -118,18 +139,109 @@ void stampa_statistiche_finali(const char* causa_terminazione) {
     printf("Pause Totali %d\n",shm->pause_totali);
     printf("Ricavo medio per giornata: €%.2f\n", shm->ricavo_totale/config.SIM_DURATION);
     printf("Tempo di attesa complessivo totale: %.2f\n", shm->tempo_attesa_totale);
-
+    printf("Operatori attivi totali: %d\n", shm->operatori_attivi_totali);
     printf("Tempo di attesa stazione primi: %.2f\n", shm->tempo_attesa_primi);
     printf("Tempo di attesa stazione secondi: %.2f\n", shm->tempo_attesa_secondi);
     printf("Tempo di attesa stazione coffe: %.2f\n", shm->tempo_attesa_coffee);
     printf("Tempo di attesa stazione cassa: %.2f\n", shm->tempo_attesa_cassa);
-    /*
-    "numero di piatti avanzati totali e per tipo" - non calcolato
+    
+    int tot = 0;
+    printf("Porzioni Primi Avanzati: ");
+    for (int i = 0; i < config.num_primi; i++) {
+        printf("%d ", shm->porzioni_primi[i]);
+        tot += shm->porzioni_primi[i];
+    }
+    printf("\n");
 
-    "numero di piatti avanzati in media al giorno" - non calcolato
+    printf("Porzioni Secondi Avanzati: ");
+    for (int i = 0; i < config.num_secondi; i++) {
+        printf("%d ", shm->porzioni_secondi[i]);
+        tot += shm->porzioni_secondi[i];
+    }
+    printf("\n");
+    printf("Porzioni avanzate in totale: %d \n",tot);
+    printf("Numero di piatti avanzati in media al giorno %d \n",tot/shm->giorno_corrente);
+    
+   
 
-    "numero di operatori attivi durante la simulazione" - parzialmente (solo giornata)
-    */
+}
+
+// Funzione per leggere i valori di configurazione AVG_SRVC
+int leggi_config_avg_srvc(const char* filename, float* avg_primi, float* avg_secondi, 
+                         float* avg_coffee, float* avg_cassa) {
+    FILE* file = fopen(filename, "r");
+    if (!file) {
+        printf("WARNING: File config.txt non trovato, uso valori di default\n");
+        // Valori di default come specificato
+        *avg_primi = 2.0;
+        *avg_secondi = 3.0;
+        *avg_coffee = 1.0;
+        *avg_cassa = 1.5;
+        return 0; // Non è un errore fatale
+    }
+    
+    // Valori di default
+    *avg_primi = 2.0;
+    *avg_secondi = 3.0;
+    *avg_coffee = 1.0;
+    *avg_cassa = 1.5;
+    
+    char line[256];
+    while (fgets(line, sizeof(line), file)) {
+        // Rimuovi spazi all'inizio
+        char* p = line;
+        while (*p && isspace(*p)) p++;
+        
+        // Salta commenti e linee vuote
+        if (*p == '#' || *p == '\0' || *p == '\n') continue;
+        
+        // Trova '='
+        char* equal_sign = strchr(p, '=');
+        if (!equal_sign) continue;
+        
+        *equal_sign = '\0';
+        char* key = p;
+        char* value = equal_sign + 1;
+        
+        // Pulisci key (rimuovi spazi alla fine)
+        char* end_key = key + strlen(key) - 1;
+        while (end_key > key && isspace(*end_key)) {
+            *end_key = '\0';
+            end_key--;
+        }
+        
+        // Pulisci value (rimuovi spazi all'inizio e alla fine)
+        while (*value && isspace(*value)) value++;
+        char* end_value = value + strlen(value) - 1;
+        while (end_value > value && isspace(*end_value)) {
+            *end_value = '\0';
+            end_value--;
+        }
+        
+        // Assegna valori
+        if (strcmp(key, "AVG_SRVC_PRIMI") == 0) {
+            *avg_primi = atof(value);
+        } else if (strcmp(key, "AVG_SRVC_MAIN_COURSE") == 0) {
+            *avg_secondi = atof(value);
+        } else if (strcmp(key, "AVG_SRVC_COFFEE") == 0) {
+            *avg_coffee = atof(value);
+        } else if (strcmp(key, "AVG_SRVC_CASSA") == 0) {
+            *avg_cassa = atof(value);
+        }
+    }
+    
+    fclose(file);
+    return 0;
+}
+
+// Funzione di confronto per ordinamento decrescente
+int compara_config(const void* a, const void* b) {
+    StazioneConfig* sa = (StazioneConfig*)a;
+    StazioneConfig* sb = (StazioneConfig*)b;
+    
+    if (sb->avg_srvc > sa->avg_srvc) return 1;
+    if (sb->avg_srvc < sa->avg_srvc) return -1;
+    return 0;
 }
 
 int main(int argc, char* argv[]) {
@@ -185,31 +297,107 @@ int main(int argc, char* argv[]) {
     printf("Menu: %d primi, %d secondi, %d caffe\n", 
            config.num_primi, config.num_secondi, config.num_caffe);
     
+    // Leggi la configurazione dei tempi medi
+    float avg_primi, avg_secondi, avg_coffee, avg_cassa;
+    if (leggi_config_avg_srvc("config.txt", &avg_primi, &avg_secondi, &avg_coffee, &avg_cassa) != 0) {
+        printf("WARNING: Errore lettura config.txt, uso valori di default\n");
+    }
+    
+    printf("Tempi medi di servizio letti da config.txt:\n");
+    printf("  PRIMI: %.1f\n", avg_primi);
+    printf("  SECONDI: %.1f\n", avg_secondi);
+    printf("  COFFEE: %.1f\n", avg_coffee);
+    printf("  CASSA: %.1f\n", avg_cassa);
+    printf("\n");
+    
+    // Crea array di configurazione per le stazioni
+    StazioneConfig configs[4] = {
+        {"primi", avg_primi, 0},
+        {"secondi", avg_secondi, 1},
+        {"coffee", avg_coffee, 2},
+        {"cassa", avg_cassa, 3}
+    };
+    
+    // Ordina per avg_srvc decrescente
+    qsort(configs, 4, sizeof(StazioneConfig), compara_config);
+    
+    printf("Ordine di priorità per assegnazione operatori:\n");
+    for (int i = 0; i < 4; i++) {
+        printf("%d. %s (avg_srvc: %.1f)\n", i+1, configs[i].nome, configs[i].avg_srvc);
+    }
+    printf("\n");
+    
+    // Calcola la distribuzione degli operatori
+    int total_operators = config.NOF_WORKERS;
+    int num_stazioni = 4;
+    
+    // Assegna almeno 1 operatore a ciascuna stazione 
+    int operators_per_station[4] = {1, 1, 1, 1};
+    total_operators -= num_stazioni;
+    
+    if (total_operators < 0) {
+        printf("ERRORE: Numero di operatori (%d) insufficiente per 4 stazioni\n", config.NOF_WORKERS);
+        printf("Almeno 4 operatori sono necessari (1 per stazione)\n");
+        cleanup();
+        exit(1);
+    }
+    
+    // Crea l'array di priorità basato sull'ordinamento
+    int priority_order[4];
+    for (int i = 0; i < 4; i++) {
+        priority_order[i] = configs[i].indice_originale;
+    }
+    
+    // Distribuisci gli operatori rimanenti in base alla priorità 
+    int index = 0;
+    while (total_operators > 0) {
+        operators_per_station[priority_order[index % 4]]++;
+        total_operators--;
+        index++;
+    }
+    
+    printf("Distribuzione operatori (%d totali):\n", config.NOF_WORKERS);
+    char* nomi_stazioni[] = {"primi", "secondi", "coffee", "cassa"};
+    for (int i = 0; i < 4; i++) {
+        printf("  %s: %d operatori\n", nomi_stazioni[i], operators_per_station[i]);
+    }
+    printf("\n");
+    
     printf("\nCreazione processi operatori...\n");
-    for (int i = 0; i < config.NOF_WORKERS; i++) {
-        pid_t pid = fork();
-        if (pid == 0) {
-            /*
-            "all'inizio della giornata, gli operatori sono associati a una stazione dal responsabile_mensa 
-            che assegna sempre almeno un operatore a ciascuna stazione, e poi utilizza come criterio preferenziale 
-            quello di assegnare più operatori a mansioni il cui tempo medio di svolgimento (AVG_SRVC.*) è più alto"*/
-            if (i % 4 == 0) {
-                execl("./bin/operatore_primi", "operatore_primi", argv[1], NULL);
-            } else if (i % 4 == 1) {
-                execl("./bin/operatore_secondi", "operatore_secondi", argv[1], NULL);
-            } else if (i % 4 == 2) {
-                execl("./bin/operatore_coffee", "operatore_coffee", argv[1], NULL);
+    int processi_operatori_creati = 0;
+    
+    // Crea i processi operatori secondo la distribuzione calcolata
+    for (int stazione = 0; stazione < 4; stazione++) {
+        for (int op = 0; op < operators_per_station[stazione]; op++) {
+            pid_t pid = fork();
+            if (pid == 0) {
+                // Processo figlio operatore
+                switch (stazione) {
+                    case 0: // primi
+                        execl("./bin/operatore_primi", "operatore_primi", argv[1], NULL);
+                        break;
+                    case 1: // secondi
+                        execl("./bin/operatore_secondi", "operatore_secondi", argv[1], NULL);
+                        break;
+                    case 2: // coffee
+                        execl("./bin/operatore_coffee", "operatore_coffee", argv[1], NULL);
+                        break;
+                    case 3: // cassa
+                        execl("./bin/operatore_cassa", "operatore_cassa", argv[1], NULL);
+                        break;
+                }
+                perror("execl");
+                exit(1);
+            } else if (pid > 0) {
+                processi_operatori_creati++;
+                printf("Creato operatore PID: %d per stazione %s\n", pid, nomi_stazioni[stazione]);
             } else {
-                execl("./bin/operatore_cassa", "operatore_cassa", argv[1], NULL);
+                perror("fork operatori");
             }
-            perror("execl");
-            exit(1);
-        } else if (pid > 0) {
-            printf("Creato operatore PID: %d\n", pid);
-        } else {
-            perror("fork operatori");
         }
     }
+    
+    printf("Creati %d processi operatori su %d richiesti\n", processi_operatori_creati, config.NOF_WORKERS);
     
     printf("Creazione processi utenti...\n");
     for (int i = 0; i < config.NOF_USERS; i++) {
@@ -225,6 +413,7 @@ int main(int argc, char* argv[]) {
             perror("fork utenti");
         }
     }
+    
     //Aspetto avvio processi
     printf("Attendendo avvio processi...\n");
     sleep(5);
@@ -252,9 +441,8 @@ int main(int argc, char* argv[]) {
                 refill_stazione(STAZIONE_SECONDI, shm, &config, semid);
                 printf("🔄 Refill stazioni al minuto %d\n", minuto);
             }
-            
-            
         }
+        
         //Aspettiamo vari delay per far aggiornare
         sleep(10);
         
@@ -278,20 +466,15 @@ int main(int argc, char* argv[]) {
     
     printf("\nSimulazione completata dopo %d giorni\n", config.SIM_DURATION);
     
-    
     shm->simulazione_attiva = 0;
     
     printf("Attendendo terminazione processi figli...\n");
     sleep(2);
     
     termina_processi_figli();
-
-    
     
     stampa_statistiche_finali("TIMEOUT");
     cleanup();
-    
-    
     
     printf("=== SIMULAZIONE TERMINATA ===\n");
     return 0;
