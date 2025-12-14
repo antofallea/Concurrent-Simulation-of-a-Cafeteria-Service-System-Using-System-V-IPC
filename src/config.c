@@ -12,6 +12,7 @@ int load_config(const char* filename, Config* config) {
         //parsa riga di testo chiave=valore
         if (sscanf(line, "%[^=]=%s", key, value) == 2) {
             if (strcmp(key, "SIM_DURATION") == 0) config->SIM_DURATION = atoi(value);
+            else if (strcmp(key, "SIM_DAY_SERVICE_DURATION") == 0) config->SIM_DAY_SERVICE_DURATION = atoi(value);
             else if (strcmp(key, "N_NANO_SECS") == 0) config->N_NANO_SECS = atoi(value);
             else if (strcmp(key, "NOF_WORKERS") == 0) config->NOF_WORKERS = atoi(value);
             else if (strcmp(key, "NOF_USERS") == 0) config->NOF_USERS = atoi(value);

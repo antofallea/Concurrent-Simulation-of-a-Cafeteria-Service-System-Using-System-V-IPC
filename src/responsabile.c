@@ -433,7 +433,7 @@ int main(int argc, char* argv[]) {
         shm->utenti_in_coda_fine_giornata = 0;
 
         // Giorno più lungo per permettere a tutti gli utenti di partecipare
-        for (int minuto = 0; minuto < 15; minuto++) { // 15 minuti per giorno
+        for (int minuto = 0; minuto < config.SIM_DAY_SERVICE_DURATION; minuto++) { 
             usleep(config.N_NANO_SECS / 1000); 
             
             if (minuto % 10 == 0) { // Refill ogni 10 minuti

@@ -10,6 +10,7 @@
 
 typedef struct {
     int SIM_DURATION;
+    int SIM_DAY_SERVICE_DURATION;
     int N_NANO_SECS;
     int NOF_WORKERS;
     int NOF_USERS;
