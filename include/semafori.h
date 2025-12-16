@@ -15,6 +15,7 @@
 #define SEM_REFILL_PRIMI 6
 #define SEM_REFILL_SECONDI 7
 #define SEM_STATISTICHE 8
+#define SEM_PAUSE_CONTROL 9  // Nuovo semaforo per controllo pause
 
 union semun {
     int val;

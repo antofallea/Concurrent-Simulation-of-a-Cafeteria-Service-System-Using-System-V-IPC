@@ -54,7 +54,14 @@ int visita_stazione(int tipo_stazione, int sem_stazione, const char* nome_stazio
     if (!shm->simulazione_attiva) {
         return 0;
     }
-    
+    wait_semaphore(semid, SEM_STATISTICHE);
+        switch(tipo_stazione) {
+            case 0: shm->utenti_in_coda_primi++; break;
+            case 1: shm->utenti_in_coda_secondi++; break;
+            case 2: shm->utenti_in_coda_coffee++; break;
+            case 3: shm->utenti_in_coda_cassa++; break;
+        }
+    signal_semaphore(semid, SEM_STATISTICHE);
     printf("Utente %d: in arrivo alla stazione %s\n", getpid(), nome_stazione);
     
     // DEBUG: Stampa semaforo prima del tentativo
@@ -212,6 +219,14 @@ int visita_stazione(int tipo_stazione, int sem_stazione, const char* nome_stazio
         case 3: shm->tempo_attesa_cassa += wait_time; break;
     }
     signal_semaphore(semid, SEM_STATISTICHE);
+    wait_semaphore(semid, SEM_STATISTICHE);
+    switch(tipo_stazione) {
+        case 0: shm->utenti_in_coda_primi--; break;
+        case 1: shm->utenti_in_coda_secondi--; break;
+        case 2: shm->utenti_in_coda_coffee--; break;
+        case 3: shm->utenti_in_coda_cassa--; break;
+    }
+    signal_semaphore(semid, SEM_STATISTICHE);
     
     // 5. LIBERA POSTAZIONE
     signal_semaphore(semid, sem_stazione);
@@ -282,6 +297,7 @@ int main(int argc, char* argv[]) {
         int primi_ottenuti = 0;
         int secondi_ottenuti = 0;
         int coffee_ottenuti = 0;
+        
         
         // Visita stazioni in ordine logico
         if (menu & 1) {

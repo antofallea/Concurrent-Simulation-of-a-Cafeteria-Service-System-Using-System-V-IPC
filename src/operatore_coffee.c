@@ -113,22 +113,40 @@ int main(int argc, char* argv[]) {
             cicli_servizio++;
             
             if (pause_rimanenti > 0 && caffe_serviti > 0 && (rand() % 100) < 15) {
-                in_pausa = 1;
-                pause_rimanenti--;
-                
-                wait_semaphore(semid, SEM_STATISTICHE);
-                shm->pause_totali++;
-                shm->pause_giornata++;
-                signal_semaphore(semid, SEM_STATISTICHE);
-                
+                wait_semaphore(semid, SEM_PAUSE_CONTROL);
                 wait_semaphore(semid, SEM_SHM);
-                shm->postazioni_coffee_libere++;
-                signal_semaphore(semid, SEM_SHM);
                 
-                printf("Operatore coffee %d: pausa (%d rimanenti)\n", getpid(), pause_rimanenti);
-                sleep(rand() % 3 + 1);
-                printf("Operatore coffee %d: fine pausa\n", getpid());
-                break;
+                if (shm->operatori_in_pausa < shm->max_operatori_in_pausa) {
+                    shm->operatori_in_pausa++;
+                    in_pausa = 1;
+                    pause_rimanenti--;
+                    
+                    wait_semaphore(semid, SEM_STATISTICHE);
+                    shm->pause_totali++;
+                    shm->pause_giornata++;
+                    signal_semaphore(semid, SEM_STATISTICHE);
+                    
+                    shm->postazioni_coffee_libere++;
+                    signal_semaphore(semid, SEM_SHM);
+                    
+                    printf("Operatore coffee %d: inizia pausa (%d rimanenti, %d in pausa totale)\n", 
+                        getpid(), pause_rimanenti, shm->operatori_in_pausa);
+                    
+                    sleep(rand() % 3 + 1);
+                    
+                    wait_semaphore(semid, SEM_SHM);
+                    shm->operatori_in_pausa--;
+                    signal_semaphore(semid, SEM_SHM);
+                    signal_semaphore(semid, SEM_PAUSE_CONTROL);
+                    
+                    printf("Operatore coffee %d: fine pausa\n", getpid());
+                    break;
+                } else {
+                    signal_semaphore(semid, SEM_SHM);
+                    signal_semaphore(semid, SEM_PAUSE_CONTROL);
+                    printf("Operatore coffee %d: rimanda pausa (troppi operatori in pausa: %d/%d)\n", 
+                        getpid(), shm->operatori_in_pausa, shm->max_operatori_in_pausa);
+                }
             }
             
             usleep(100000);

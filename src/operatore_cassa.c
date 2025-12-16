@@ -130,22 +130,40 @@ int main(int argc, char* argv[]) {
             
             // Logica pausa
             if (pause_rimanenti > 0 && clienti_serviti > 0 && (rand() % 100) < 10) {
-                in_pausa = 1;
-                pause_rimanenti--;
-                
-                wait_semaphore(semid, SEM_STATISTICHE);
-                shm->pause_totali++;
-                shm->pause_giornata++;
-                signal_semaphore(semid, SEM_STATISTICHE);
-                
+                wait_semaphore(semid, SEM_PAUSE_CONTROL);
                 wait_semaphore(semid, SEM_SHM);
-                shm->postazioni_cassa_libere++;
-                signal_semaphore(semid, SEM_SHM);
                 
-                printf("Operatore cassa %d: pausa (%d rimanenti)\n", getpid(), pause_rimanenti);
-                sleep(rand() % 3 + 1);
-                printf("Operatore cassa %d: fine pausa\n", getpid());
-                break;
+                if (shm->operatori_in_pausa < shm->max_operatori_in_pausa) {
+                    shm->operatori_in_pausa++;
+                    in_pausa = 1;
+                    pause_rimanenti--;
+                    
+                    wait_semaphore(semid, SEM_STATISTICHE);
+                    shm->pause_totali++;
+                    shm->pause_giornata++;
+                    signal_semaphore(semid, SEM_STATISTICHE);
+                    
+                    shm->postazioni_cassa_libere++;
+                    signal_semaphore(semid, SEM_SHM);
+                    
+                    printf("Operatore cassa %d: inizia pausa (%d rimanenti, %d in pausa totale)\n", 
+                        getpid(), pause_rimanenti, shm->operatori_in_pausa);
+                    
+                    sleep(rand() % 3 + 1);
+                    
+                    wait_semaphore(semid, SEM_SHM);
+                    shm->operatori_in_pausa--;
+                    signal_semaphore(semid, SEM_SHM);
+                    signal_semaphore(semid, SEM_PAUSE_CONTROL);
+                    
+                    printf("Operatore cassa %d: fine pausa\n", getpid());
+                    break;
+                } else {
+                    signal_semaphore(semid, SEM_SHM);
+                    signal_semaphore(semid, SEM_PAUSE_CONTROL);
+                    printf("Operatore cassa %d: rimanda pausa (troppi operatori in pausa: %d/%d)\n", 
+                        getpid(), shm->operatori_in_pausa, shm->max_operatori_in_pausa);
+                }
             }
             
             usleep(50000); // Piccola pausa tra clienti

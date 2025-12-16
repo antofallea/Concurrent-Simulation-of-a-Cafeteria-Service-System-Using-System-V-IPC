@@ -102,7 +102,8 @@ void stampa_statistiche_giornaliere(int giorno) {
     printf("Tempo di attesa stazione coffe: %.2f\n", shm->tempo_attesa_coffee-old_coffe);
     printf("Tempo di attesa stazione cassa: %.2f\n", shm->tempo_attesa_cassa-old_cassa);
     printf("Numero Operatori Attivi in giornata: %d\n",shm->operatori_attivi_giornata);
-
+    printf("Operatori in pausa simultaneamente (massimo consentito): %d/%d\n", 
+       shm->operatori_in_pausa, shm->max_operatori_in_pausa);
 
     old_totale = shm->tempo_attesa_totale;
     old_primi = shm->tempo_attesa_primi;
@@ -161,7 +162,7 @@ void stampa_statistiche_finali(const char* causa_terminazione) {
     printf("\n");
     printf("Porzioni avanzate in totale: %d \n",tot);
     printf("Numero di piatti avanzati in media al giorno %d \n",tot/shm->giorno_corrente);
-    
+    printf("Limite operatori in pausa simultaneamente: %d\n", shm->max_operatori_in_pausa);
    
 
 }
@@ -289,7 +290,17 @@ int main(int argc, char* argv[]) {
     
     printf("Inizializzazione memoria condivisa...\n");
     inizializza_stazioni(&config, shm);
-    
+    // Inizializza controllo pause
+    shm->operatori_in_pausa = 0;
+
+    // Calcola max operatori in pausa: tutti tranne 1 (almeno 1 operatore attivo)
+    shm->max_operatori_in_pausa = config.NOF_WORKERS - 1;
+    // Garantisce almeno 1 operatore può andare in pausa (se NOF_WORKERS > 1)
+    if (shm->max_operatori_in_pausa < 1) {
+        shm->max_operatori_in_pausa = 1;
+    }
+printf("Controllo pause: max %d operatori possono essere in pausa contemporaneamente\n", 
+       shm->max_operatori_in_pausa);
     printf("=== CONFIGURAZIONE ===\n");
     printf("SIM_DURATION: %d giorni\n", config.SIM_DURATION);
     printf("NOF_WORKERS: %d operatori\n", config.NOF_WORKERS);
@@ -445,9 +456,15 @@ int main(int argc, char* argv[]) {
         
         //Aspettiamo vari delay per far aggiornare
         sleep(10);
-        
-        if (shm->utenti_in_coda_fine_giornata > config.OVERLOAD_THRESHOLD) {
-                printf("OVERLOAD rilevato: %d utenti in coda\n", shm->utenti_in_coda_fine_giornata);
+        int utenti_totali_sistema = config.NOF_USERS;       
+        int utenti_serviti = shm->utenti_serviti_giornata;  
+        int utenti_ancora_da_definire = utenti_totali_sistema - 
+                                        utenti_serviti - 
+                                        shm->utenti_non_serviti_giornata;
+        int utenti_in_coda_reali = shm->utenti_non_serviti_giornata + 
+                                utenti_ancora_da_definire; 
+        if (utenti_in_coda_reali > config.OVERLOAD_THRESHOLD) {
+                printf("OVERLOAD rilevato: %d utenti in coda\n", utenti_in_coda_reali);
                 stampa_statistiche_finali("OVERLOAD");
                 termina_processi_figli();
                 cleanup();

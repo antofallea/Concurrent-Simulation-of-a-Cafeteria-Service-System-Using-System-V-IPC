@@ -166,22 +166,46 @@ int main(int argc, char* argv[]) {
             cicli_servizio++;
             
             if (pause_rimanenti > 0 && pasti_serviti > 0 && (rand() % 100) < 30) {
-                in_pausa = 1;
-                pause_rimanenti--;
-                
-                wait_semaphore(semid, SEM_STATISTICHE);
-                shm->pause_totali++;
-                shm->pause_giornata++;
-                signal_semaphore(semid, SEM_STATISTICHE);
-                
+                // Controlla se può andare in pausa
+                wait_semaphore(semid, SEM_PAUSE_CONTROL);
                 wait_semaphore(semid, SEM_SHM);
-                shm->postazioni_primi_libere++;
-                signal_semaphore(semid, SEM_SHM);
                 
-                printf("Operatore primi %d: pausa (%d rimanenti)\n", getpid(), pause_rimanenti);
-                sleep(2);
-                printf("Operatore primi %d: fine pausa\n", getpid());
-                break;
+                if (shm->operatori_in_pausa < shm->max_operatori_in_pausa) {
+                    shm->operatori_in_pausa++;
+                    in_pausa = 1;
+                    pause_rimanenti--;
+                    
+                    // Statistiche pause
+                    wait_semaphore(semid, SEM_STATISTICHE);
+                    shm->pause_totali++;
+                    shm->pause_giornata++;
+                    signal_semaphore(semid, SEM_STATISTICHE);
+                    
+                    // Libera postazione
+                    shm->postazioni_primi_libere++;
+                    signal_semaphore(semid, SEM_SHM);
+                    
+                    printf("Operatore primi %d: inizia pausa (%d rimanenti, %d in pausa totale)\n", 
+                        getpid(), pause_rimanenti, shm->operatori_in_pausa);
+                    
+                    // Simula pausa
+                    sleep(rand() % 3 + 2); // Pausa tra 2-4 secondi
+                    
+                    // Fine pausa
+                    wait_semaphore(semid, SEM_SHM);
+                    shm->operatori_in_pausa--;
+                    signal_semaphore(semid, SEM_SHM);
+                    signal_semaphore(semid, SEM_PAUSE_CONTROL);
+                    
+                    printf("Operatore primi %d: fine pausa\n", getpid());
+                    break;
+                } else {
+                    // Troppi operatori in pausa, aspetta
+                    signal_semaphore(semid, SEM_SHM);
+                    signal_semaphore(semid, SEM_PAUSE_CONTROL);
+                    printf("Operatore primi %d: rimanda pausa (troppi operatori in pausa: %d/%d)\n", 
+                        getpid(), shm->operatori_in_pausa, shm->max_operatori_in_pausa);
+                }
             }
             
             usleep(100000);

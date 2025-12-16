@@ -16,8 +16,23 @@ void inizializza_stazioni(Config* config, SharedData* shm) {
     shm->postazioni_cassa_libere = config->NOF_WK_SEATS_CASSA;
     shm->tavoli_liberi = config->NOF_TABLE_SEATS;
     
+    // Inizializza controllo pause
+    shm->operatori_in_pausa = 0;
+    
+
+
+    // Calcola max operatori in pausa: tutti tranne 1 (almeno 1 operatore attivo)
+    shm->max_operatori_in_pausa = config->NOF_WORKERS - 1;
+    // Garantisce almeno 1 operatore può andare in pausa (se NOF_WORKERS > 1)
+    if (shm->max_operatori_in_pausa < 1) {
+        shm->max_operatori_in_pausa = 1;
+    }
+
+    
     printf("STAZIONI INIZIALIZZATE: %d primi, %d secondi per tipo piatto\n", 
            config->AVG_REFILL_PRIMI, config->AVG_REFILL_SECONDI);
+    printf("Controllo pause attivo: max %d operatori in pausa simultaneamente\n", 
+           shm->max_operatori_in_pausa);
 }
 
 

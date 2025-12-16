@@ -4,7 +4,7 @@
 #include "config.h"
 
 #define SHM_KEY 0x1234
-#define NUM_SEMAFORI 9  
+#define NUM_SEMAFORI 10  // Aggiornato da 9 a 10  
 
 typedef struct {
     int simulazione_attiva;
@@ -24,6 +24,12 @@ typedef struct {
     int utenti_non_serviti_totali;
     int utenti_serviti_giornata;
     int utenti_non_serviti_giornata;
+
+    int utenti_in_coda_primi;
+    int utenti_in_coda_secondi;
+    int utenti_in_coda_coffee;
+    int utenti_in_coda_cassa;
+
     
     int piatti_primi_totali;
     int piatti_secondi_totali;
@@ -40,7 +46,6 @@ typedef struct {
     double ricavo_totale;
     double ricavo_giornata;
     
-    
     double tempo_attesa_totale;
     double tempo_attesa_primi;
     double tempo_attesa_secondi;
@@ -49,6 +54,11 @@ typedef struct {
     int count_attese;
     
     int utenti_in_coda_fine_giornata;
+    
+    // Nuove variabili per controllo pause
+    int operatori_in_pausa;
+    int max_operatori_in_pausa;
+    
 } SharedData;
 
 SharedData* attach_shared_memory();

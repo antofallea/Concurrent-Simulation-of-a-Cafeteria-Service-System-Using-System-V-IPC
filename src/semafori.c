@@ -17,7 +17,7 @@ int create_semaphores() {
     printf("Semafori creati con ID: %d\n", semid);
     
     union semun arg;
-    unsigned short values[NUM_SEMAFORI] = {1, 3, 3, 2, 2, 10, 1, 1, 1};
+    unsigned short values[NUM_SEMAFORI] = {1, 3, 3, 2, 2, 10, 1, 1, 1, 5}; // Aggiunto valore per SEM_PAUSE_CONTROL
     
     arg.array = values;
     if (semctl(semid, 0, SETALL, arg) == -1) {
