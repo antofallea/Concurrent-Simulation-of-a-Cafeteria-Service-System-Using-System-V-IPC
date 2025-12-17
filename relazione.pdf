@@ -1,18 +1,16 @@
 1. Introduzione
 
-Il progetto implementa un sistema di simulazione concorrente di una mensa universitaria chiamata "Oasi del Golfo". Il sistema modella il comportamento di utenti, operatori di servizio e cassieri all'interno di una mensa, gestendo le interazioni concorrenti attraverso meccanismi IPC (Inter-Process Communication) di Unix.
+Il progetto implementa un sistema di simulazione concorrente di una mensa universitaria.
 
 Obiettivi principali:
+    Simulare il funzionamento di una mensa con multiple stazioni di servizio,
+    gestendo la concorrenza,comunicazione,creazione e sincronizzazione tra processi tramite semafori,
+    memoria condivisa,message queue, uso di fork execlve,raccogliendo statistiche dettagliate sul funzionamento del sistema 
+    e garantendo l'assenza di deadlock e race condition
 
-    Simulare il funzionamento di una mensa con multiple stazioni di servizio
-
-    Gestire la concorrenza tra processi tramite semafori e memoria condivisa
-
-    Raccogliere statistiche dettagliate sul funzionamento del sistema
-
-    Garantire l'assenza di deadlock e race condition
 
 2. Architettura del Sistema
+
 2.1 Processi del Sistema
 
 Il sistema è composto da 6 tipi di processi distinti:
@@ -30,14 +28,15 @@ Il sistema è composto da 6 tipi di processi distinti:
     utente - Simula il comportamento degli utenti della mensa
 
 
-2.3 Flusso di un Utente
+2.2 Flusso del progetto
 
-Utente → Sceglie Menu → PRIMI → SECONDI → COFFEE → CASSA → TAVOLO
+Responsabile → Inizializza risorse IPC → Inizializza Utenti ,operatori e stazioni → Metti operatori e utenti in attesa che tutto sia pronto → Inizializza giornata, e inizia simulazione → Utente → Sceglie Menu → PRIMI → SECONDI → COFFEE  → TAVOLO → CASSA
 
 3. Gestione della Concorrenza
+
 3.1 Semafori Implementati
 
-Il sistema utilizza 9 semafori per la sincronizzazione:
+Il sistema utilizza 10 semafori per la sincronizzazione:
 Semaforo	            Tipo	        Descrizione
 SEM_SHM	                Mutex	        Accesso alla memoria condivisa
 SEM_POSTAZIONI_PRIMI	Contatore	    Postazioni disponibili primi 
@@ -48,13 +47,14 @@ SEM_TAVOLI	            Contatore	    Tavoli disponibili
 SEM_REFILL_PRIMI	    Mutex	        Refill stazione primi
 SEM_REFILL_SECONDI	    Mutex	        Refill stazione secondi
 SEM_STATISTICHE	        Mutex	        Aggiornamento statistiche
+SEM_PAUSE_CONTROL       Mutex           Controllo pausa sistema
 
 
 3.2 Strategia di Sincronizzazione
 
 Accesso alle Postazioni: tramite semafori
 Gestione Deadlock:
-    Timeout sugli accessi alle stazioni (30 tentativi massimi)
+    Timeout sugli accessi alle stazioni (uso di tentativi massimi)
     Liberazione ordinata delle risorse
     Controlli di consistenza dello stato
 
@@ -66,30 +66,9 @@ La struttura SharedData contiene tutto lo stato condiviso:
 c
 
 typedef struct {
-    // Stato simulazione
-    int simulazione_attiva;
-    int giorno_corrente;
     
-    // Risorse
-    int postazioni_primi_libere;
-    int postazioni_secondi_libere;
-    int postazioni_coffee_libere;
-    int postazioni_cassa_libere;
-    int tavoli_liberi;
     
-    // Scorte
-    int porzioni_primi[10];
-    int porzioni_secondi[10];
-    
-    // Statistiche
-    int utenti_serviti_totali;
-    int utenti_non_serviti_totali;
-    int piatti_primi_totali;
-    int piatti_secondi_totali;
-    int piatti_coffee_totali;
-    double ricavo_totale;
-    
-    // ... altre statistiche
+    // statistiche
 } SharedData;
 
 4.2 Code di Messaggi
@@ -130,7 +109,7 @@ SECONDI=3
 CAFFEE=4
 PRIMO_1=Pasta al pomodoro
 PRIMO_2=Risotto ai funghi
-
+ECC
 
 6. Scelte Implementative
 
