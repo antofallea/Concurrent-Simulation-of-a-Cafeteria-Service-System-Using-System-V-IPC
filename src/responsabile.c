@@ -409,7 +409,7 @@ printf("Controllo pause: max %d operatori possono essere in pausa contemporaneam
     }
     
     printf("Creati %d processi operatori su %d richiesti\n", processi_operatori_creati, config.NOF_WORKERS);
-    
+    int counter_user = 0;
     printf("Creazione processi utenti...\n");
     for (int i = 0; i < config.NOF_USERS; i++) {
         pid_t pid = fork();
@@ -419,6 +419,7 @@ printf("Controllo pause: max %d operatori possono essere in pausa contemporaneam
             printf("Tentativo fallito per utente %d\n", i);
             exit(1);
         } else if (pid > 0) {
+            counter_user++;
             printf("Creato utente PID: %d\n", pid);
         } else {
             perror("fork utenti");
@@ -453,18 +454,14 @@ printf("Controllo pause: max %d operatori possono essere in pausa contemporaneam
                 printf("🔄 Refill stazioni al minuto %d\n", minuto);
             }
         }
-        
+        //shm->utenti_non_serviti_giornata = config.NOF_USERS-shm->utenti_serviti_giornata;
+        //shm->utenti_non_serviti_totali+=shm->utenti_non_serviti_giornata;
+            
         //Aspettiamo vari delay per far aggiornare
         sleep(10);
-        int utenti_totali_sistema = config.NOF_USERS;       
-        int utenti_serviti = shm->utenti_serviti_giornata;  
-        int utenti_ancora_da_definire = utenti_totali_sistema - 
-                                        utenti_serviti - 
-                                        shm->utenti_non_serviti_giornata;
-        int utenti_in_coda_reali = shm->utenti_non_serviti_giornata + 
-                                utenti_ancora_da_definire; 
-        if (utenti_in_coda_reali > config.OVERLOAD_THRESHOLD) {
-                printf("OVERLOAD rilevato: %d utenti in coda\n", utenti_in_coda_reali);
+        
+        if (shm->utenti_in_coda_fine_giornata > config.OVERLOAD_THRESHOLD) {
+                printf("OVERLOAD rilevato: %d utenti in coda\n", shm->utenti_in_coda_fine_giornata);
                 stampa_statistiche_finali("OVERLOAD");
                 termina_processi_figli();
                 cleanup();

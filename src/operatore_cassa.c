@@ -119,8 +119,8 @@ int main(int argc, char* argv[]) {
             wait_semaphore(semid, SEM_STATISTICHE);
             shm->ricavo_totale += importo;
             shm->ricavo_giornata += importo;
-            shm->utenti_serviti_totali++;
-            shm->utenti_serviti_giornata++;
+            //shm->utenti_serviti_totali++;
+            //shm->utenti_serviti_giornata++;
             signal_semaphore(semid, SEM_STATISTICHE);
             
             printf("Operatore cassa %d: processato pagamento utente %d: €%.2f\n", 
