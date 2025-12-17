@@ -19,7 +19,7 @@ echo "=== AVVIO SIMULAZIONE ==="
 if [ -f "./bin/responsabile" ]; then
     ./bin/responsabile config/config_timeout.conf
 else
-    echo "❌ ERRORE: Eseguibile responsabile non trovato!"
+    echo "ERRORE: Eseguibile responsabile non trovato!"
     echo "Contenuto della directory bin/:"
     ls -la bin/
 fi

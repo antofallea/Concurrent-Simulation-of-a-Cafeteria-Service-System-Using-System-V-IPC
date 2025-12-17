@@ -29,10 +29,8 @@ void inizializza_stazioni(Config* config, SharedData* shm) {
     }
 
     
-    printf("STAZIONI INIZIALIZZATE: %d primi, %d secondi per tipo piatto\n", 
-           config->AVG_REFILL_PRIMI, config->AVG_REFILL_SECONDI);
-    printf("Controllo pause attivo: max %d operatori in pausa simultaneamente\n", 
-           shm->max_operatori_in_pausa);
+    printf("STAZIONI INIZIALIZZATE: %d primi, %d secondi per tipo piatto\n", config->AVG_REFILL_PRIMI, config->AVG_REFILL_SECONDI);
+    printf("Controllo pause attivo: max %d operatori in pausa simultaneamente\n", shm->max_operatori_in_pausa);
 }
 
 

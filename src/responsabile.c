@@ -31,7 +31,7 @@ typedef struct {
     int indice_originale;
 } StazioneConfig;
 
-// Prototipi funzioni
+
 void cleanup();
 void handle_signal(int sig);
 void termina_processi_figli();
@@ -127,10 +127,8 @@ void stampa_statistiche_finali(const char* causa_terminazione) {
     printf("Utenti non serviti totali: %d\n", shm->utenti_non_serviti_totali);
     
     if (shm->giorno_corrente > 0) {
-        printf("Utenti serviti medi al giorno: %.1f\n", 
-               (double)shm->utenti_serviti_totali / shm->giorno_corrente);
-        printf("Utenti non serviti medi al giorno: %.1f\n", 
-               (double)shm->utenti_non_serviti_totali / shm->giorno_corrente);
+        printf("Utenti serviti medi al giorno: %.1f\n", (double)shm->utenti_serviti_totali / shm->giorno_corrente);
+        printf("Utenti non serviti medi al giorno: %.1f\n", (double)shm->utenti_non_serviti_totali / shm->giorno_corrente);
     }
     
     printf("Piatti primi totali: %d\n", shm->piatti_primi_totali);
@@ -172,13 +170,13 @@ int leggi_config_avg_srvc(const char* filename, float* avg_primi, float* avg_sec
                          float* avg_coffee, float* avg_cassa) {
     FILE* file = fopen(filename, "r");
     if (!file) {
-        printf("WARNING: File config.txt non trovato, uso valori di default\n");
+        printf("File config.txt non trovato, uso valori di default\n");
         // Valori di default come specificato
         *avg_primi = 2.0;
         *avg_secondi = 3.0;
         *avg_coffee = 1.0;
         *avg_cassa = 1.5;
-        return 0; // Non è un errore fatale
+        return 0; 
     }
     
     // Valori di default
@@ -262,7 +260,7 @@ int main(int argc, char* argv[]) {
     }
     
     if (load_menu("config/menu.txt", &config) == -1) {
-        printf("WARNING: Usando menu di default\n");
+        printf("Usando menu di default\n");
     }
     
     printf("Creazione risorse IPC...\n");
@@ -299,8 +297,7 @@ int main(int argc, char* argv[]) {
     if (shm->max_operatori_in_pausa < 1) {
         shm->max_operatori_in_pausa = 1;
     }
-printf("Controllo pause: max %d operatori possono essere in pausa contemporaneamente\n", 
-       shm->max_operatori_in_pausa);
+    printf("Controllo pause: max %d operatori possono essere in pausa contemporaneamente\n", shm->max_operatori_in_pausa);
     printf("=== CONFIGURAZIONE ===\n");
     printf("SIM_DURATION: %d giorni\n", config.SIM_DURATION);
     printf("NOF_WORKERS: %d operatori\n", config.NOF_WORKERS);
@@ -311,7 +308,7 @@ printf("Controllo pause: max %d operatori possono essere in pausa contemporaneam
     // Leggi la configurazione dei tempi medi
     float avg_primi, avg_secondi, avg_coffee, avg_cassa;
     if (leggi_config_avg_srvc("config.txt", &avg_primi, &avg_secondi, &avg_coffee, &avg_cassa) != 0) {
-        printf("WARNING: Errore lettura config.txt, uso valori di default\n");
+        printf("Errore lettura config.txt, uso valori di default\n");
     }
     
     printf("Tempi medi di servizio letti da config.txt:\n");
@@ -384,16 +381,16 @@ printf("Controllo pause: max %d operatori possono essere in pausa contemporaneam
             if (pid == 0) {
                 // Processo figlio operatore
                 switch (stazione) {
-                    case 0: // primi
+                    case 0: 
                         execl("./bin/operatore_primi", "operatore_primi", argv[1], NULL);
                         break;
-                    case 1: // secondi
+                    case 1: 
                         execl("./bin/operatore_secondi", "operatore_secondi", argv[1], NULL);
                         break;
-                    case 2: // coffee
+                    case 2: 
                         execl("./bin/operatore_coffee", "operatore_coffee", argv[1], NULL);
                         break;
-                    case 3: // cassa
+                    case 3: 
                         execl("./bin/operatore_cassa", "operatore_cassa", argv[1], NULL);
                         break;
                 }
@@ -444,19 +441,16 @@ printf("Controllo pause: max %d operatori possono essere in pausa contemporaneam
         shm->giorno_corrente = giorno;
         shm->utenti_in_coda_fine_giornata = 0;
 
-        // Giorno più lungo per permettere a tutti gli utenti di partecipare
+        
         for (int minuto = 0; minuto < config.SIM_DAY_SERVICE_DURATION; minuto++) { 
             usleep(config.N_NANO_SECS / 1000); 
             
             if (minuto % 10 == 0) { // Refill ogni 10 minuti
                 refill_stazione(STAZIONE_PRIMI, shm, &config, semid);
                 refill_stazione(STAZIONE_SECONDI, shm, &config, semid);
-                printf("🔄 Refill stazioni al minuto %d\n", minuto);
+                printf("Refill stazioni al minuto %d\n", minuto);
             }
-        }
-        //shm->utenti_non_serviti_giornata = config.NOF_USERS-shm->utenti_serviti_giornata;
-        //shm->utenti_non_serviti_totali+=shm->utenti_non_serviti_giornata;
-            
+        }    
         //Aspettiamo vari delay per far aggiornare
         sleep(10);
         

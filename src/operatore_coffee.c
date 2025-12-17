@@ -37,7 +37,13 @@ int main(int argc, char* argv[]) {
     
     printf("Operatore coffee %d: avviato\n", getpid());
     
-    const char* config_path = (argc > 1) ? argv[1] : "config/config_timeout.conf";
+    const char* config_path;
+    if (argc > 1) {
+        config_path = argv[1];
+    } else {
+        config_path = "config/config_timeout.conf";
+    }
+
     if (load_config(config_path, &config) == -1) {
         printf("Operatore coffee %d: errore caricamento configurazione\n", getpid());
         exit(1);
@@ -75,7 +81,7 @@ int main(int argc, char* argv[]) {
         while (!in_pausa && shm->simulazione_attiva && cicli_servizio < 10) {
             printf("Operatore coffee %d: servizio %d in corso...\n", getpid(), cicli_servizio + 1);
             
-            // ATTENDE ATTIVAMENTE un messaggio (bloccante)
+            
             MessaggioPiatto richiesta;
             int msg_result = msgrcv(msgid, &richiesta, sizeof(MessaggioPiatto) - sizeof(long), 
                                    MSG_TYPE_COFFEE, 0);
@@ -93,9 +99,8 @@ int main(int argc, char* argv[]) {
                 }
             }
             
-            // MESSAGGIO RICEVUTO!
-            printf("Operatore coffee %d: ricevuta richiesta da utente %d (piatto: %d)\n", 
-                   getpid(), richiesta.pid_utente, richiesta.piatto_scelto);
+            
+            printf("Operatore coffee %d: ricevuta richiesta da utente %d (piatto: %d)\n", getpid(), richiesta.pid_utente, richiesta.piatto_scelto);
             
             // Simula il lavoro (SOLO se c'è messaggio)
             simulate_work(config.AVG_SRVC_COFFEE, 80);
@@ -107,8 +112,7 @@ int main(int argc, char* argv[]) {
             caffe_serviti++;
             signal_semaphore(semid, SEM_STATISTICHE);
             
-            printf("Operatore coffee %d: caffè/dolce servito (totale: %d) all'utente %d\n", 
-                   getpid(), caffe_serviti, richiesta.pid_utente);
+            printf("Operatore coffee %d: caffè/dolce servito (totale: %d) all'utente %d\n", getpid(), caffe_serviti, richiesta.pid_utente);
             
             cicli_servizio++;
             
@@ -129,8 +133,7 @@ int main(int argc, char* argv[]) {
                     shm->postazioni_coffee_libere++;
                     signal_semaphore(semid, SEM_SHM);
                     
-                    printf("Operatore coffee %d: inizia pausa (%d rimanenti, %d in pausa totale)\n", 
-                        getpid(), pause_rimanenti, shm->operatori_in_pausa);
+                    printf("Operatore coffee %d: inizia pausa (%d rimanenti, %d in pausa totale)\n", getpid(), pause_rimanenti, shm->operatori_in_pausa);
                     
                     sleep(rand() % 3 + 1);
                     
@@ -144,8 +147,7 @@ int main(int argc, char* argv[]) {
                 } else {
                     signal_semaphore(semid, SEM_SHM);
                     signal_semaphore(semid, SEM_PAUSE_CONTROL);
-                    printf("Operatore coffee %d: rimanda pausa (troppi operatori in pausa: %d/%d)\n", 
-                        getpid(), shm->operatori_in_pausa, shm->max_operatori_in_pausa);
+                    printf("Operatore coffee %d: rimanda pausa (troppi operatori in pausa: %d/%d)\n", getpid(), shm->operatori_in_pausa, shm->max_operatori_in_pausa);
                 }
             }
             

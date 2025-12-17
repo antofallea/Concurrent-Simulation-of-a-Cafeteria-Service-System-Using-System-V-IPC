@@ -112,8 +112,6 @@ Sono state implementate 2 tipi di code di messaggi:
 - Timeout gestiti a livello superiore (non nelle code)
 
 
-4.3 Gestione delle Risorse IPC
-
 
 5.1 Sistema di Configurazione
 
@@ -135,14 +133,13 @@ PRIMO_2=Risotto ai funghi
 
 
 6. Scelte Implementative
-6.1 Gestione degli Utenti
 
+6.1 Gestione degli Utenti
 Ogni utente è un processo separato che partecipa a tutti i giorni della simulazione.
 
 
 
 6.2 Timeout e Gestione Errori
-
 Implementazione di timeout espliciti su tutte le operazioni bloccanti per prevenzione deadlock.
 
 int tentativi = 0;
@@ -155,23 +152,23 @@ while (tentativi < max_tentativi && !risorsa_ottenuta) {
     usleep(100000);
 }
 
-6.3 Statistiche Dettagliate
+6.3 Statistiche 
 
-Scelta: Raccolta di statistiche granulari per tipo di stazione e per giornata.
+Raccolte le seguenti statischi (aggiornate da vari operatori o utenti tramite shared memory)
 
-Metriche raccolte:
+    Utenti serviti/non serviti (totale e giornata)
 
-    Utenti serviti/non serviti
+    Piatti distribuiti per tipo (totale e giornata)
 
-    Piatti distribuiti per tipo
+    Operatori attivi (totale e giornata)
 
-    Operatori attivi
+    Ricavo Totale/Giornata
 
-    Tempi di attesa medi
+    Tempi di attesa per stazione (totale e giornata)
 
     Ricavi giornalieri e totali
 
-    Pause operatori
+    Pause operatori (totale e giornata)
 
     printf("Utenti serviti oggi: %d\n", shm->utenti_serviti_giornata);
     printf("Utenti non serviti oggi: %d\n", shm->utenti_non_serviti_giornata);
@@ -186,6 +183,7 @@ Metriche raccolte:
     printf("Tempo di attesa stazione secondi: %.2f\n", shm->tempo_attesa_secondi-old_secondi);
     printf("Tempo di attesa stazione coffe: %.2f\n", shm->tempo_attesa_coffee-old_coffe);
     printf("Tempo di attesa stazione cassa: %.2f\n", shm->tempo_attesa_cassa-old_cassa);
+
 
 
 7. Testing e Validazione

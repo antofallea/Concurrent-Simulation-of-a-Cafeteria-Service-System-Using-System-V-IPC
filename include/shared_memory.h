@@ -4,7 +4,7 @@
 #include "config.h"
 
 #define SHM_KEY 0x1234
-#define NUM_SEMAFORI 10  // Aggiornato da 9 a 10  
+#define NUM_SEMAFORI 10  
 
 typedef struct {
     int simulazione_attiva;
@@ -55,7 +55,7 @@ typedef struct {
     
     int utenti_in_coda_fine_giornata;
     
-    // Nuove variabili per controllo pause
+    
     int operatori_in_pausa;
     int max_operatori_in_pausa;
     

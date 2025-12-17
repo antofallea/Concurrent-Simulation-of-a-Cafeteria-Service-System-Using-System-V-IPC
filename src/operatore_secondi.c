@@ -37,7 +37,14 @@ int main(int argc, char* argv[]) {
     
     printf("Operatore secondi %d: avviato\n", getpid());
     
-    const char* config_path = (argc > 1) ? argv[1] : "config/config_timeout.conf";
+    const char* config_path;
+
+    if (argc > 1) {
+        config_path = argv[1];
+    } else {
+        config_path = "config/config_timeout.conf";
+    }
+
     if (load_config(config_path, &config) == -1) {
         printf("Operatore secondi %d: errore caricamento configurazione\n", getpid());
         exit(1);
@@ -75,7 +82,7 @@ int main(int argc, char* argv[]) {
         while (!in_pausa && shm->simulazione_attiva && cicli_servizio < 8) {
             printf("Operatore secondi %d: servizio %d in corso...\n", getpid(), cicli_servizio + 1);
             
-            // ATTENDE ATTIVAMENTE un messaggio (bloccante)
+           
             MessaggioPiatto richiesta;
             int msg_result = msgrcv(msgid, &richiesta, sizeof(MessaggioPiatto) - sizeof(long), 
                                    MSG_TYPE_SECONDO, 0);
@@ -93,14 +100,13 @@ int main(int argc, char* argv[]) {
                 }
             }
             
-            // MESSAGGIO RICEVUTO!
-            printf("Operatore secondi %d: ricevuta richiesta da utente %d (piatto: %d, alternativo: %d)\n", 
-                   getpid(), richiesta.pid_utente, richiesta.piatto_scelto, richiesta.alternativo);
             
-            // Simula il lavoro (SOLO se c'è messaggio)
+            printf("Operatore secondi %d: ricevuta richiesta da utente %d (piatto: %d, alternativo: %d)\n", getpid(), richiesta.pid_utente, richiesta.piatto_scelto, richiesta.alternativo);
+            
+            
             simulate_work(config.AVG_SRVC_MAIN_COURSE, 50);
             
-            // CORREZIONE: Controlla disponibilità e SERVE IL PIATTO
+           
             int piatto_servito = 0;
             int piatto_da_servire = richiesta.piatto_scelto;
             
@@ -112,21 +118,16 @@ int main(int argc, char* argv[]) {
             }
             
             // Se il piatto scelto non è disponibile, prova l'alternativo
-            if (shm->porzioni_secondi[piatto_da_servire] <= 0 && 
-                richiesta.alternativo >= 0 && richiesta.alternativo < config.num_secondi &&
-                shm->porzioni_secondi[richiesta.alternativo] > 0) {
+            if (shm->porzioni_secondi[piatto_da_servire] <= 0 && richiesta.alternativo >= 0 && richiesta.alternativo < config.num_secondi && shm->porzioni_secondi[richiesta.alternativo] > 0) {
                 piatto_da_servire = richiesta.alternativo;
-                printf("Operatore secondi %d: piatto %d esaurito, uso alternativo %d\n",
-                       getpid(), richiesta.piatto_scelto, piatto_da_servire);
+                printf("Operatore secondi %d: piatto %d esaurito, uso alternativo %d\n",getpid(), richiesta.piatto_scelto, piatto_da_servire);
             }
             
             // Servi il piatto
             if (shm->porzioni_secondi[piatto_da_servire] > 0) {
                 shm->porzioni_secondi[piatto_da_servire]--;
                 piatto_servito = 1;
-                printf("Operatore secondi %d: servito piatto %d all'utente %d (rimaste: %d)\n", 
-                       getpid(), piatto_da_servire, richiesta.pid_utente, 
-                       shm->porzioni_secondi[piatto_da_servire]);
+                printf("Operatore secondi %d: servito piatto %d all'utente %d (rimaste: %d)\n", getpid(), piatto_da_servire, richiesta.pid_utente, shm->porzioni_secondi[piatto_da_servire]);
             } else {
                 // Se neanche l'alternativo è disponibile, prova qualsiasi piatto disponibile
                 for (int i = 0; i < config.num_secondi; i++) {
@@ -134,14 +135,13 @@ int main(int argc, char* argv[]) {
                         shm->porzioni_secondi[i]--;
                         piatto_servito = 1;
                         piatto_da_servire = i;
-                        printf("Operatore secondi %d: piatto %d esaurito, servito piatto %d all'utente %d\n",
-                               getpid(), richiesta.piatto_scelto, i, richiesta.pid_utente);
+                        printf("Operatore secondi %d: piatto %d esaurito, servito piatto %d all'utente %d\n",getpid(), richiesta.piatto_scelto, i, richiesta.pid_utente);
                         break;
                     }
                 }
             }
             
-            // Debug: mostra porzioni rimanenti
+            
             printf("Operatore secondi %d: porzioni rimanenti - ", getpid());
             for (int i = 0; i < config.num_secondi; i++) {
                 printf("[%d]=%d ", i, shm->porzioni_secondi[i]);
@@ -159,14 +159,13 @@ int main(int argc, char* argv[]) {
                 
                 printf("Operatore secondi %d: piatto servito (totale: %d)\n", getpid(), pasti_serviti);
             } else {
-                printf("Operatore secondi %d: NESSUN piatto disponibile per utente %d\n", 
-                       getpid(), richiesta.pid_utente);
+                printf("Operatore secondi %d: NESSUN piatto disponibile per utente %d\n", getpid(), richiesta.pid_utente);
             }
             
             cicli_servizio++;
             
-            // Modifica identica a operatore_primi.c nella sezione delle pause:
-
+        
+            //Logica Pause
             if (pause_rimanenti > 0 && pasti_serviti > 0 && (rand() % 100) < 20) {
                 wait_semaphore(semid, SEM_PAUSE_CONTROL);
                 wait_semaphore(semid, SEM_SHM);
@@ -184,8 +183,7 @@ int main(int argc, char* argv[]) {
                     shm->postazioni_secondi_libere++;
                     signal_semaphore(semid, SEM_SHM);
                     
-                    printf("Operatore secondi %d: inizia pausa (%d rimanenti, %d in pausa totale)\n", 
-                        getpid(), pause_rimanenti, shm->operatori_in_pausa);
+                    printf("Operatore secondi %d: inizia pausa (%d rimanenti, %d in pausa totale)\n", getpid(), pause_rimanenti, shm->operatori_in_pausa);
                     
                     sleep(rand() % 5 + 1);
                     
@@ -199,8 +197,7 @@ int main(int argc, char* argv[]) {
                 } else {
                     signal_semaphore(semid, SEM_SHM);
                     signal_semaphore(semid, SEM_PAUSE_CONTROL);
-                    printf("Operatore secondi %d: rimanda pausa (troppi operatori in pausa: %d/%d)\n", 
-                        getpid(), shm->operatori_in_pausa, shm->max_operatori_in_pausa);
+                    printf("Operatore secondi %d: rimanda pausa (troppi operatori in pausa: %d/%d)\n", getpid(), shm->operatori_in_pausa, shm->max_operatori_in_pausa);
                 }
             }
             

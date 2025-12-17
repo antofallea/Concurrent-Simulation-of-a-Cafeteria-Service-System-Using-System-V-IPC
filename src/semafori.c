@@ -10,14 +10,14 @@ int create_semaphores() {
     
     semid = semget(SEM_KEY, NUM_SEMAFORI, 0644 | IPC_CREAT | IPC_EXCL);
     if (semid == -1) {
-        perror("semget CREAT");
+        perror("semget CREATE");
         return -1;
     }
     
     printf("Semafori creati con ID: %d\n", semid);
     
     union semun arg;
-    unsigned short values[NUM_SEMAFORI] = {1, 3, 3, 2, 2, 10, 1, 1, 1, 5}; // Aggiunto valore per SEM_PAUSE_CONTROL
+    unsigned short values[NUM_SEMAFORI] = {1, 3, 3, 2, 2, 10, 1, 1, 1, 5}; 
     
     arg.array = values;
     if (semctl(semid, 0, SETALL, arg) == -1) {

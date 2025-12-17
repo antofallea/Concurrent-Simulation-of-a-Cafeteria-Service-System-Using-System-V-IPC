@@ -37,7 +37,12 @@ int main(int argc, char* argv[]) {
     
     printf("Operatore cassa %d: avviato\n", getpid());
     
-    const char* config_path = (argc > 1) ? argv[1] : "config/config_timeout.conf";
+    const char* config_path;
+    if (argc > 1) {
+        config_path = argv[1];
+    } else {
+        config_path = "config/config_timeout.conf";
+    }
     if (load_config(config_path, &config) == -1) {
         printf("Operatore cassa %d: errore caricamento configurazione\n", getpid());
         exit(1);
@@ -79,7 +84,7 @@ int main(int argc, char* argv[]) {
             printf("Operatore cassa %d: in attesa pagamento (ciclo %d/%d)...\n", 
                    getpid(), cicli_senza_messaggi + 1, MAX_CICLI_SENZA_MESSAGGI);
             
-            // ATTENDE ATTIVAMENTE un messaggio di pagamento (bloccante)
+           
             MessaggioPagamento msg;
             int msg_result = msgrcv(msgid, &msg, sizeof(MessaggioPagamento) - sizeof(long), 
                                    MSG_TYPE_PAGAMENTO, 0);
@@ -96,7 +101,7 @@ int main(int argc, char* argv[]) {
                 } else {
                     perror("Operatore cassa: errore ricezione messaggio");
                     cicli_senza_messaggi++;
-                    usleep(100000);  // Attendi 0.1 secondi
+                    usleep(100000);  
                     continue;
                 }
             }
@@ -112,15 +117,13 @@ int main(int argc, char* argv[]) {
             // Simula il tempo di elaborazione
             simulate_work(config.AVG_SRVC_CASSA, 20);
             
-            // Usa l'importo dal messaggio
+           
             double importo = msg.importo;
             
             // Aggiorna statistiche
             wait_semaphore(semid, SEM_STATISTICHE);
             shm->ricavo_totale += importo;
             shm->ricavo_giornata += importo;
-            //shm->utenti_serviti_totali++;
-            //shm->utenti_serviti_giornata++;
             signal_semaphore(semid, SEM_STATISTICHE);
             
             printf("Operatore cassa %d: processato pagamento utente %d: €%.2f\n", 
@@ -166,7 +169,7 @@ int main(int argc, char* argv[]) {
                 }
             }
             
-            usleep(50000); // Piccola pausa tra clienti
+            usleep(50000); // Simulazione pausa tra clienti
         }
         
         if (!in_pausa) {
