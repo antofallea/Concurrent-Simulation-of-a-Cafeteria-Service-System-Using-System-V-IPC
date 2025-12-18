@@ -58,6 +58,9 @@ typedef struct {
     
     int operatori_in_pausa;
     int max_operatori_in_pausa;
+
+    int utenti_completati_giornata;  
+   
     
 } SharedData;
 

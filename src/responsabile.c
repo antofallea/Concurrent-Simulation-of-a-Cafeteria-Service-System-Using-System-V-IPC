@@ -423,11 +423,11 @@ int main(int argc, char* argv[]) {
         }
     }
     
-    //Aspetto avvio processi
+    
     printf("Attendendo avvio processi...\n");
-    sleep(5);
+    
     shm->simulazione_attiva = 1;  // Flag di inizio
-    sleep(1);  // Attendo che tutti vedano il flag
+   
     wait_semaphore(semid, SEM_SHM);
     shm->giorno_corrente = 1;
     shm->utenti_in_coda_fine_giornata = 0;
@@ -436,6 +436,7 @@ int main(int argc, char* argv[]) {
     printf("=== INIZIO SIMULAZIONE - GIORNO 1 ===\n");
     
     for (int giorno = 1; giorno <= config.SIM_DURATION; giorno++) {
+        shm->utenti_completati_giornata = 0;
         printf("\n--- INIZIO GIORNO %d ---\n", giorno);
         reset_semafori_giornalieri(semid, &config);
         shm->giorno_corrente = giorno;
@@ -451,8 +452,22 @@ int main(int argc, char* argv[]) {
                 printf("Refill stazioni al minuto %d\n", minuto);
             }
         }    
-        //Aspettiamo vari delay per far aggiornare
-        sleep(10);
+        int utenti_completati = 0;
+        while (utenti_completati < config.NOF_USERS && shm->simulazione_attiva) {
+            // Controlla statistiche per vedere quanti utenti hanno completato
+            wait_semaphore(semid, SEM_STATISTICHE);
+            int utenti_serviti_oggi = shm->utenti_serviti_giornata;
+            int utenti_non_serviti_oggi = shm->utenti_non_serviti_giornata;
+            signal_semaphore(semid, SEM_STATISTICHE);
+            
+            utenti_completati = utenti_serviti_oggi + utenti_non_serviti_oggi;
+            
+            if (utenti_completati < config.NOF_USERS) {
+                printf("In attesa che gli utenti completino la giornata: %d/%d\n", 
+                    utenti_completati, config.NOF_USERS);
+                sleep(1);  // Controlla ogni secondo (non è usato per sincronizzare)
+            }
+        }
         
         if (shm->utenti_in_coda_fine_giornata > config.OVERLOAD_THRESHOLD) {
                 printf("OVERLOAD rilevato: %d utenti in coda\n", shm->utenti_in_coda_fine_giornata);
@@ -466,10 +481,7 @@ int main(int argc, char* argv[]) {
         
         printf("--- FINE GIORNO %d ---\n", giorno);
         
-        // Breve pausa tra giorni
-        if (giorno < config.SIM_DURATION) {
-            sleep(1);
-        }
+        
     }
     
     printf("\nSimulazione completata dopo %d giorni\n", config.SIM_DURATION);
@@ -477,7 +489,7 @@ int main(int argc, char* argv[]) {
     shm->simulazione_attiva = 0;
     
     printf("Attendendo terminazione processi figli...\n");
-    sleep(2);
+   
     
     termina_processi_figli();
     

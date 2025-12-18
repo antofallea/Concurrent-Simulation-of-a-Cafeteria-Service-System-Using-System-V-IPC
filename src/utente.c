@@ -409,7 +409,11 @@ int main(int argc, char* argv[]) {
         }
         
         printf("UTENTE %d: TERMINATA GIORNATA %d\n", getpid(), giorno);
-        
+        wait_semaphore(semid, SEM_STATISTICHE);
+        shm->utenti_completati_giornata++;
+        signal_semaphore(semid, SEM_STATISTICHE);
+
+        printf("Utente %d: segnalato completamento giornata %d (%d/%d utenti)\n", getpid(), giorno, shm->utenti_completati_giornata, config.NOF_USERS);
         // Breve pausa tra giorni
         if (giorno < config.SIM_DURATION) {
             usleep(200000);  
