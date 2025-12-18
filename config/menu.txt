@@ -1,13 +1,25 @@
+# File di configurazione del menu
+# PRIMI: numero di primi disponibili
 PRIMI=3
-SECONDI=3
-CAFFEE=4
+
+# Nomi dei primi
 PRIMO_1=Pasta al pomodoro
-PRIMO_2=Risotto ai funghi  
-PRIMO_3=Penne all'arrabbiata
-SECONDO_1=Pollo alla griglia
-SECONDO_2=Filetto di pesce
-SECONDO_3=Insalata di quinoa
-CAFFEE_1=Espresso
-CAFFEE_2=Macchiato
-CAFFEE_3=Decaffeinato
-CAFFEE_4=Ginseng
+PRIMO_2=Risotto ai funghi
+PRIMO_3=Minestrone
+
+# SECONDI: numero di secondi disponibili
+SECONDI=3
+
+# Nomi dei secondi
+SECONDO_1=Pollo arrosto con patate
+SECONDO_2=Salmone al forno con verdure
+SECONDO_3=Hamburger vegetariano
+
+# CAFFEE: numero di tipi di caffè (almeno 4)
+CAFFEE=4
+
+# Nomi dei caffè/dolci
+CAFFEE_1=Caffè normale
+CAFFEE_2=Caffè macchiato
+CAFFEE_3=Caffè decaffeinato
+CAFFEE_4=Caffè ginseng
