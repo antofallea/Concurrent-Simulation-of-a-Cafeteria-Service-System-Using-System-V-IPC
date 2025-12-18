@@ -111,15 +111,15 @@ int leggi_menu_utente(const char* filename, Config* menu_cfg) {
     // Verifica requisiti minimi
     if (menu_cfg->num_primi < 2) {
         printf("Utente %d: AVVISO - menu deve avere almeno 2 primi, trovati %d\n", getpid(), menu_cfg->num_primi);
-        menu_cfg->num_primi = 2; // Fallback
+        menu_cfg->num_primi = 2; 
     }
     if (menu_cfg->num_secondi < 2) {
         printf("Utente %d: AVVISO - menu deve avere almeno 2 secondi, trovati %d\n", getpid(), menu_cfg->num_secondi);
-        menu_cfg->num_secondi = 2; // Fallback
+        menu_cfg->num_secondi = 2; 
     }
     if (menu_cfg->num_caffe < 4) {
         printf("Utente %d: AVVISO - menu deve avere almeno 4 caffè, trovati %d\n", getpid(), menu_cfg->num_caffe);
-        menu_cfg->num_caffe = 4; // Fallback
+        menu_cfg->num_caffe = 4; 
     }
     
     return 0;
@@ -139,7 +139,7 @@ MenuScelto scegli_menu_utente(Config* menu_cfg) {
     
     srand(time(NULL) ^ getpid() ^ clock());
     
-    // Requisito: almeno un primo e un secondo (PDF 5.5)
+    
     // 80% sceglie primo+secondo, 20% solo primo O solo secondo
     int probabilita_completo = 80;
     
@@ -159,23 +159,20 @@ MenuScelto scegli_menu_utente(Config* menu_cfg) {
     // 60% sceglie caffè/dolce
     menu.vuole_caffe = (rand() % 100 < 60) ? 1 : 0;
     
-    // Scegli piatti specifici dal menu
+   
     if (menu.vuole_primo && menu_cfg->num_primi > 0) {
         menu.scelta_primo = rand() % menu_cfg->num_primi;
-        printf("Utente %d: sceglie primo '%s' (indice %d)\n", 
-               getpid(), menu_cfg->primi_nomi[menu.scelta_primo], menu.scelta_primo);
+        printf("Utente %d: sceglie primo '%s' (indice %d)\n", getpid(), menu_cfg->primi_nomi[menu.scelta_primo], menu.scelta_primo);
     }
     
     if (menu.vuole_secondo && menu_cfg->num_secondi > 0) {
         menu.scelta_secondo = rand() % menu_cfg->num_secondi;
-        printf("Utente %d: sceglie secondo '%s' (indice %d)\n", 
-               getpid(), menu_cfg->secondi_nomi[menu.scelta_secondo], menu.scelta_secondo);
+        printf("Utente %d: sceglie secondo '%s' (indice %d)\n", getpid(), menu_cfg->secondi_nomi[menu.scelta_secondo], menu.scelta_secondo);
     }
     
     if (menu.vuole_caffe && menu_cfg->num_caffe > 0) {
         menu.scelta_caffe = rand() % menu_cfg->num_caffe;
-        printf("Utente %d: sceglie caffè '%s' (indice %d)\n", 
-               getpid(), menu_cfg->caffe_nomi[menu.scelta_caffe], menu.scelta_caffe);
+        printf("Utente %d: sceglie caffè '%s' (indice %d)\n", getpid(), menu_cfg->caffe_nomi[menu.scelta_caffe], menu.scelta_caffe);
     }
     
     return menu;
@@ -195,20 +192,18 @@ int visita_stazione(int tipo_stazione, int sem_stazione, const char* nome_stazio
     }
     signal_semaphore(semid, SEM_STATISTICHE);
     
-    printf("Utente %d: in arrivo alla stazione %s (piatto scelto: %d, alternativo: %d)\n", 
-           getpid(), nome_stazione, piatto_scelto, alternativo);
+    printf("Utente %d: in arrivo alla stazione %s (piatto scelto: %d, alternativo: %d)\n", getpid(), nome_stazione, piatto_scelto, alternativo);
     
     double start_time = get_current_time();
     int tentativi = 0;
     int postazione_ottenuta = 0;
-    const int max_tentativi = 15;  // Aumentato per maggiore tolleranza
+    const int max_tentativi = 15; 
     
     while (tentativi < max_tentativi && shm->simulazione_attiva && !postazione_ottenuta) {
         struct sembuf op = {sem_stazione, -1, IPC_NOWAIT};
         if (semop(semid, &op, 1) == 0) {
             postazione_ottenuta = 1;
-            printf("Utente %d: POSTAZIONE OTTENUTA alla stazione %s (tentativo %d)\n", 
-                   getpid(), nome_stazione, tentativi + 1);
+            printf("Utente %d: POSTAZIONE OTTENUTA alla stazione %s (tentativo %d)\n", getpid(), nome_stazione, tentativi + 1);
             break;
         }
         
@@ -256,13 +251,11 @@ int visita_stazione(int tipo_stazione, int sem_stazione, const char* nome_stazio
         richiesta.piatto_scelto = piatto_scelto;
         richiesta.alternativo = alternativo;
         
-        printf("Utente %d: invia richiesta a %s: piatto %d, alternativo %d\n", 
-               getpid(), nome_stazione, piatto_scelto, alternativo);
+        printf("Utente %d: invia richiesta a %s: piatto %d, alternativo %d\n", getpid(), nome_stazione, piatto_scelto, alternativo);
         
         // Invia la richiesta
         if (msgsnd(msgid, &richiesta, sizeof(MessaggioPiatto) - sizeof(long), 0) == -1) {
-            printf("Utente %d: ERRORE invio richiesta %s: %s\n", 
-                   getpid(), nome_stazione, strerror(errno));
+            printf("Utente %d: ERRORE invio richiesta %s: %s\n", getpid(), nome_stazione, strerror(errno));
             
             // Libera postazione e aggiorna statistiche
             signal_semaphore(semid, sem_stazione);
@@ -298,7 +291,7 @@ int visita_stazione(int tipo_stazione, int sem_stazione, const char* nome_stazio
     }
     
     // Verifica se il piatto è stato servito
-    if (tipo_stazione != 3) {  // Non per la cassa
+    if (tipo_stazione != 3) { 
         if (tipo_stazione == 0 || tipo_stazione == 1) {
             // Per primi e secondi, verifica se ci sono ancora porzioni
             wait_semaphore(semid, SEM_SHM);
@@ -315,8 +308,7 @@ int visita_stazione(int tipo_stazione, int sem_stazione, const char* nome_stazio
             
             if (porzioni_totali > 0) {
                 servito = 1;
-                printf("Utente %d: %s servito (porzioni rimaste: %d)\n", 
-                       getpid(), nome_stazione, porzioni_totali - 1);
+                printf("Utente %d: %s servito (porzioni rimaste: %d)\n", getpid(), nome_stazione, porzioni_totali - 1);
             } else {
                 servito = 0;
                 printf("Utente %d: %s non servito (esaurito)\n", getpid(), nome_stazione);
@@ -419,8 +411,7 @@ int main(int argc, char* argv[]) {
         exit(1);
     }
     
-    printf("UTENTE %d CREATO - Menu disponibile: %d primi, %d secondi, %d caffè\n", 
-           getpid(), menu_config.num_primi, menu_config.num_secondi, menu_config.num_caffe);
+    printf("UTENTE %d CREATO - Menu disponibile: %d primi, %d secondi, %d caffè\n", getpid(), menu_config.num_primi, menu_config.num_secondi, menu_config.num_caffe);
     
     // Attesa che la simulazione inizi completamente
     int attesa_massima = 10;  
@@ -443,9 +434,9 @@ int main(int argc, char* argv[]) {
         while (shm->simulazione_attiva && shm->giorno_corrente < giorno) {
             usleep(100000); 
         }
-        
+        // Simulazione terminata o saltata giorno
         if (!shm->simulazione_attiva || shm->giorno_corrente > giorno) {
-            break; // Simulazione terminata o saltata giorno
+            break; 
         }
         
         printf("\n=== UTENTE %d: INIZIA GIORNATA %d ===\n", getpid(), giorno);
@@ -510,8 +501,7 @@ int main(int argc, char* argv[]) {
                 signal_semaphore(semid, SEM_SHM);
                 signal_semaphore(semid, SEM_TAVOLI);
                 
-                printf("Utente %d giorno %d si siede a tavolo (tavoli rimanenti: %d)\n", 
-                       getpid(), giorno, tavoli_rimanenti);
+                printf("Utente %d giorno %d si siede a tavolo (tavoli rimanenti: %d)\n", getpid(), giorno, tavoli_rimanenti);
                 
                 // Simula consumo pasto
                 simulate_work(pasti_ottenuti * 2, 10); // 2 secondi per piatto
@@ -542,12 +532,9 @@ int main(int argc, char* argv[]) {
             msg.num_secondi = secondi_ottenuti;
             msg.num_coffee = coffee_ottenuti;
             
-            msg.importo = (primi_ottenuti * config.PRICE_PRIMI) + 
-                          (secondi_ottenuti * config.PRICE_SECONDI) + 
-                          (coffee_ottenuti * config.PRICE_COFFEE);
+            msg.importo = (primi_ottenuti * config.PRICE_PRIMI) + (secondi_ottenuti * config.PRICE_SECONDI) + (coffee_ottenuti * config.PRICE_COFFEE);
             
-            printf("Utente %d: invio pagamento: €%.2f (P:%d, S:%d, C:%d)\n",
-                   getpid(), msg.importo, msg.num_primi, msg.num_secondi, msg.num_coffee);
+            printf("Utente %d: invio pagamento: €%.2f (P:%d, S:%d, C:%d)\n",getpid(), msg.importo, msg.num_primi, msg.num_secondi, msg.num_coffee);
             
             // Invia il messaggio (bloccante)
             if (msgsnd(msgid, &msg, sizeof(MessaggioPagamento) - sizeof(long), 0) == -1) {

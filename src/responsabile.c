@@ -24,7 +24,7 @@ double old_secondi=0;
 double old_coffe=0;
 double old_cassa=0;
 
-// Struttura per configurazione stazioni
+i
 typedef struct {
     char nome[20];
     float avg_srvc;
@@ -92,18 +92,14 @@ void stampa_statistiche_giornaliere(int giorno) {
     printf("\n=== STATISTICHE GIORNO %d ===\n", giorno);
     
     // 1. Statistiche base
-    printf("--- STATISTICHE BASE ---\n");
     printf("Utenti serviti oggi: %d\n", shm->utenti_serviti_giornata);
     printf("Utenti non serviti oggi: %d\n", shm->utenti_non_serviti_giornata);
     
     if (shm->utenti_serviti_giornata + shm->utenti_non_serviti_giornata > 0) {
-        double percentuale_serviti = 100.0 * (double)shm->utenti_serviti_giornata / 
-                                     (shm->utenti_serviti_giornata + shm->utenti_non_serviti_giornata);
+        double percentuale_serviti = 100.0 * (double)shm->utenti_serviti_giornata / (shm->utenti_serviti_giornata + shm->utenti_non_serviti_giornata);
         printf("Percentuale utenti serviti: %.1f%%\n", percentuale_serviti);
     }
     
-    // 2. Statistiche piatti
-    printf("\n--- STATISTICHE PIATTI ---\n");
     printf("Piatti primi distribuiti: %d\n", shm->piatti_primi_giornata);
     printf("Piatti secondi distribuiti: %d\n", shm->piatti_secondi_giornata);
     printf("Piatti coffee distribuiti: %d\n", shm->piatti_coffee_giornata);
@@ -111,7 +107,7 @@ void stampa_statistiche_giornaliere(int giorno) {
     int piatti_totali_oggi = shm->piatti_primi_giornata + shm->piatti_secondi_giornata + shm->piatti_coffee_giornata;
     printf("Piatti TOTALI distribuiti oggi: %d\n", piatti_totali_oggi);
     
-    // 3. Calcola piatti avanzati oggi
+
     int primi_avanzati_oggi = 0;
     int secondi_avanzati_oggi = 0;
     
@@ -129,8 +125,6 @@ void stampa_statistiche_giornaliere(int giorno) {
     printf("  Secondi avanzati: %d\n", secondi_avanzati_oggi);
     printf("  TOTALI avanzati oggi: %d\n", primi_avanzati_oggi + secondi_avanzati_oggi);
     
-    // 4. Statistiche economiche giornaliere
-    printf("\n--- STATISTICHE ECONOMICHE ---\n");
     printf("Ricavo giornaliero: €%.2f\n", shm->ricavo_giornata);
     
     if (shm->utenti_serviti_giornata > 0) {
@@ -143,8 +137,7 @@ void stampa_statistiche_giornaliere(int giorno) {
         printf("Costo medio per piatto: €%.2f\n", costo_medio_pasto);
     }
     
-    // 5. Tempi di attesa GIORNALIERI (PDF 5.1 richiede "tempo medio di attesa nella giornata")
-    printf("\n--- TEMPI DI ATTESA GIORNALIERI ---\n");
+
     double tempo_attesa_totale_oggi = (shm->tempo_attesa_totale - old_totale);
     double tempo_attesa_primi_oggi = (shm->tempo_attesa_primi - old_primi);
     double tempo_attesa_secondi_oggi = (shm->tempo_attesa_secondi - old_secondi);
@@ -157,33 +150,31 @@ void stampa_statistiche_giornaliere(int giorno) {
     printf("Tempo di attesa stazione coffee: %.2f secondi\n", tempo_attesa_coffee_oggi);
     printf("Tempo di attesa stazione cassa: %.2f secondi\n", tempo_attesa_cassa_oggi);
     
-    // Calcola medie giornaliere se ci sono state attese
+    
     int attese_oggi = shm->utenti_serviti_giornata + shm->utenti_non_serviti_giornata;
     if (attese_oggi > 0) {
         double tempo_medio_oggi = tempo_attesa_totale_oggi / attese_oggi;
         printf("Tempo medio di attesa oggi: %.2f secondi (su %d utenti)\n", tempo_medio_oggi, attese_oggi);
     }
     
-    // 6. Statistiche operatori giornaliere
-    printf("\n--- STATISTICHE OPERATORI ---\n");
+
     printf("Numero Operatori Attivi in giornata: %d\n", shm->operatori_attivi_giornata);
     printf("Pause effettuate oggi: %d\n", shm->pause_giornata);
-    printf("Operatori in pausa simultaneamente (massimo consentito): %d/%d\n", 
-           shm->operatori_in_pausa, shm->max_operatori_in_pausa);
+    printf("Operatori in pausa simultaneamente (massimo consentito): %d/%d\n", shm->operatori_in_pausa, shm->max_operatori_in_pausa);
     
     if (config.NOF_WORKERS > 0) {
         double percentuale_operatori_attivi = 100.0 * (double)shm->operatori_attivi_giornata / config.NOF_WORKERS;
         printf("Percentuale operatori attivi: %.1f%%\n", percentuale_operatori_attivi);
     }
     
-    // 7. Aggiorna valori per il prossimo giorno
+    //Aggiorna valori per il prossimo giorno
     old_totale = shm->tempo_attesa_totale;
     old_primi = shm->tempo_attesa_primi;
     old_secondi = shm->tempo_attesa_secondi;
     old_coffe = shm->tempo_attesa_coffee;
     old_cassa = shm->tempo_attesa_cassa;
     
-    // 8. Reset contatori giornalieri
+    //Reset contatori giornalieri
     shm->utenti_serviti_giornata = 0;
     shm->utenti_non_serviti_giornata = 0;
     shm->pause_giornata = 0;
@@ -193,15 +184,13 @@ void stampa_statistiche_giornaliere(int giorno) {
     shm->piatti_secondi_giornata = 0;
     shm->piatti_coffee_giornata = 0;
     
-    printf("\n=== FINE STATISTICHE GIORNO %d ===\n", giorno);
+    
 }
 
 
 void stampa_statistiche_finali(const char* causa_terminazione) {
     printf("\n=== STATISTICHE FINALI - Terminazione per: %s ===\n", causa_terminazione);
     
-    // 1. Statistiche utenti (PDF 5.1)
-    printf("\n--- STATISTICHE UTENTI ---\n");
     printf("Utenti serviti totali: %d\n", shm->utenti_serviti_totali);
     printf("Utenti non serviti totali: %d\n", shm->utenti_non_serviti_totali);
     
@@ -212,8 +201,8 @@ void stampa_statistiche_finali(const char* causa_terminazione) {
         printf("Utenti non serviti medi al giorno: %.2f\n", utenti_non_serviti_medio);
     }
     
-    // 2. Statistiche piatti distribuiti (PDF 5.1)
-    printf("\n--- STATISTICHE PIATTI DISTRIBUITI ---\n");
+ 
+   
     printf("Piatti primi totali distribuiti: %d\n", shm->piatti_primi_totali);
     printf("Piatti secondi totali distribuiti: %d\n", shm->piatti_secondi_totali);
     printf("Piatti coffee/dolce totali distribuiti: %d\n", shm->piatti_coffee_totali);
@@ -234,8 +223,6 @@ void stampa_statistiche_finali(const char* causa_terminazione) {
         printf("  TOTALI: %.2f\n", totali_medio);
     }
     
-    // 3. Statistiche piatti avanzati (PDF 5.1)
-    printf("\n--- STATISTICHE PIATTI AVANZATI ---\n");
     
     int primi_avanzati = 0;
     printf("Porzioni Primi Avanzati per tipo: ");
@@ -253,7 +240,7 @@ void stampa_statistiche_finali(const char* causa_terminazione) {
     }
     printf("\nTotale secondi avanzati: %d\n", secondi_avanzati);
     
-    // Coffee non ha avanzi (illimitato per specifica PDF 5.2)
+    
     int piatti_totali_avanzati = primi_avanzati + secondi_avanzati;
     printf("Piatti TOTALI avanzati: %d\n", piatti_totali_avanzati);
     
@@ -268,14 +255,12 @@ void stampa_statistiche_finali(const char* causa_terminazione) {
         printf("  TOTALI: %.2f\n", totali_avanzati_medio);
     }
     
-    // 4. Statistiche tempo di attesa (PDF 5.1)
-    printf("\n--- STATISTICHE TEMPI DI ATTESA ---\n");
+   ;
     printf("Tempo di attesa complessivo TOTALE: %.2f secondi\n", shm->tempo_attesa_totale);
     
     if (shm->count_attese > 0) {
         double tempo_medio_complessivo = shm->tempo_attesa_totale / shm->count_attese;
-        printf("Tempo di attesa MEDIO complessivo: %.2f secondi (su %d attese)\n", 
-               tempo_medio_complessivo, shm->count_attese);
+        printf("Tempo di attesa MEDIO complessivo: %.2f secondi (su %d attese)\n", tempo_medio_complessivo, shm->count_attese);
     }
     
     printf("\nTempi di attesa per stazione (totali):\n");
@@ -284,19 +269,16 @@ void stampa_statistiche_finali(const char* causa_terminazione) {
     printf("  Stazione Coffee: %.2f secondi\n", shm->tempo_attesa_coffee);
     printf("  Stazione Cassa: %.2f secondi\n", shm->tempo_attesa_cassa);
     
-    // Calcola tempi medi per stazione (se ci sono state attese)
+   
     if (shm->count_attese > 0) {
-        // Nota: count_attese è totale, ma per precisione servirebbe contatore per stazione
-        // Usiamo una stima
-        printf("\nTempi di attesa MEDI per stazione (stima):\n");
         printf("  Stazione Primi: %.2f secondi\n", shm->tempo_attesa_primi / (shm->count_attese / 4.0));
         printf("  Stazione Secondi: %.2f secondi\n", shm->tempo_attesa_secondi / (shm->count_attese / 4.0));
         printf("  Stazione Coffee: %.2f secondi\n", shm->tempo_attesa_coffee / (shm->count_attese / 4.0));
         printf("  Stazione Cassa: %.2f secondi\n", shm->tempo_attesa_cassa / (shm->count_attese / 4.0));
     }
     
-    // 5. Statistiche operatori (PDF 5.1)
-    printf("\n--- STATISTICHE OPERATORI ---\n");
+    
+    
     printf("Operatori attivi TOTALI durante la simulazione: %d\n", shm->operatori_attivi_totali);
     
     if (shm->giorno_corrente > 0) {
@@ -304,8 +286,7 @@ void stampa_statistiche_finali(const char* causa_terminazione) {
         printf("Operatori attivi MEDI al giorno: %.2f\n", operatori_attivi_medio);
     }
     
-    // 6. Statistiche pause (PDF 5.1)
-    printf("\n--- STATISTICHE PAUSE ---\n");
+ 
     printf("Pause TOTALI effettuate: %d\n", shm->pause_totali);
     
     if (shm->giorno_corrente > 0) {
@@ -313,15 +294,15 @@ void stampa_statistiche_finali(const char* causa_terminazione) {
         printf("Pause MEDIE al giorno: %.2f\n", pause_medie_giornaliere);
     }
     
-    // 7. Statistiche economiche (PDF 5.1)
-    printf("\n--- STATISTICHE ECONOMICHE ---\n");
+    
+  
     printf("Ricavo TOTALE: €%.2f\n", shm->ricavo_totale);
     
     if (shm->giorno_corrente > 0) {
         double ricavo_medio_giornaliero = shm->ricavo_totale / shm->giorno_corrente;
         printf("Ricavo MEDIO per giornata: €%.2f\n", ricavo_medio_giornaliero);
         
-        // Calcola ricavo medio per utente servito (se ci sono utenti serviti)
+        
         if (shm->utenti_serviti_totali > 0) {
             double ricavo_medio_per_utente = shm->ricavo_totale / shm->utenti_serviti_totali;
             printf("Ricavo MEDIO per utente servito: €%.2f\n", ricavo_medio_per_utente);
@@ -336,33 +317,16 @@ void stampa_statistiche_finali(const char* causa_terminazione) {
     printf("Numero totale di operatori: %d\n", config.NOF_WORKERS);
     printf("Limite operatori in pausa simultaneamente: %d\n", shm->max_operatori_in_pausa);
     
-    // 9. Statistiche di utilizzo stazioni (aggiuntive utili)
-    printf("\n--- UTILIZZO STAZIONI (stime) ---\n");
-    if (shm->giorno_corrente > 0 && config.SIM_DAY_SERVICE_DURATION > 0) {
-        double occupazione_media_primi = 100.0 * (1.0 - ((double)shm->postazioni_primi_libere / config.NOF_WK_SEATS_PRIMI)) / shm->giorno_corrente;
-        double occupazione_media_secondi = 100.0 * (1.0 - ((double)shm->postazioni_secondi_libere / config.NOF_WK_SEATS_SECONDI)) / shm->giorno_corrente;
-        double occupazione_media_coffee = 100.0 * (1.0 - ((double)shm->postazioni_coffee_libere / config.NOF_WK_SEATS_COFFEE)) / shm->giorno_corrente;
-        double occupazione_media_cassa = 100.0 * (1.0 - ((double)shm->postazioni_cassa_libere / config.NOF_WK_SEATS_CASSA)) / shm->giorno_corrente;
-        
-        printf("Occupazione media stazione Primi: %.1f%%\n", occupazione_media_primi);
-        printf("Occupazione media stazione Secondi: %.1f%%\n", occupazione_media_secondi);
-        printf("Occupazione media stazione Coffee: %.1f%%\n", occupazione_media_coffee);
-        printf("Occupazione media stazione Cassa: %.1f%%\n", occupazione_media_cassa);
-    }
+   
+
     
-    // 10. Efficienza sistema
-    printf("\n--- INDICATORI DI EFFICIENZA ---\n");
+ 
+    printf("\n--- INDICATORE DI EFFICIENZA ---\n");
     if (config.NOF_USERS > 0) {
         double percentuale_serviti = 100.0 * (double)shm->utenti_serviti_totali / (shm->utenti_serviti_totali + shm->utenti_non_serviti_totali);
         printf("Percentuale utenti serviti: %.1f%%\n", percentuale_serviti);
     }
-    
-    if (piatti_totali_distribuiti > 0) {
-        double costo_medio_pasto = shm->ricavo_totale / piatti_totali_distribuiti;
-        printf("Costo medio per piatto distribuito: €%.2f\n", costo_medio_pasto);
-    }
-    
-    printf("\n=== FINE STATISTICHE ===\n");
+
 }
 
 // Funzione per leggere i valori di configurazione AVG_SRVC
@@ -371,7 +335,7 @@ int leggi_config_avg_srvc(const char* filename, float* avg_primi, float* avg_sec
     FILE* file = fopen(filename, "r");
     if (!file) {
         printf("File config.txt non trovato, uso valori di default\n");
-        // Valori di default come specificato
+      
         *avg_primi = 2.0;
         *avg_secondi = 3.0;
         *avg_coffee = 1.0;
@@ -379,7 +343,7 @@ int leggi_config_avg_srvc(const char* filename, float* avg_primi, float* avg_sec
         return 0; 
     }
     
-    // Valori di default
+
     *avg_primi = 2.0;
     *avg_secondi = 3.0;
     *avg_coffee = 1.0;
