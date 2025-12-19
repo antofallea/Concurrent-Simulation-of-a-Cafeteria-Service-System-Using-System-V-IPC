@@ -1,0 +1,244 @@
+1. Introduzione
+
+Il progetto implementa un sistema di simulazione concorrente di una mensa universitaria.
+
+Obiettivi principali:
+    Simulare il funzionamento di una mensa con multiple stazioni di servizio,
+    gestendo la concorrenza,comunicazione,creazione e sincronizzazione tra processi tramite semafori,
+    memoria condivisa,message queue, uso di fork execlve,raccogliendo statistiche dettagliate sul funzionamento del sistema 
+    e garantendo l'assenza di deadlock e race condition
+
+
+2. Architettura del Sistema
+
+2.1 Processi del Sistema
+
+Il sistema è composto da 6 tipi di processi distinti:
+
+    responsabile - Processo principale che coordina la simulazione
+
+    operatore_primi - Gestisce la stazione dei primi piatti
+
+    operatore_secondi - Gestisce la stazione dei secondi piatti
+
+    operatore_coffee - Gestisce la stazione caffè/dolci
+
+    operatore_cassa - Gestisce i pagamenti
+
+    utente - Simula il comportamento degli utenti della mensa
+
+
+2.2 Flusso del progetto
+
+Responsabile → Inizializza risorse IPC → Carica config → Inizializza Utenti ,operatori(ne calcola distribuzione) e stazioni 
+→ Mette operatori e utenti in attesa che tutto sia pronto → Inizializza giornata, e inizia simulazione
+
+Utente → Attende inizio simulazione → Sceglie Menu → Visita stazioni (attende servizio per ognuna) → PRIMI → SECONDI 
+→ COFFEE  → TAVOLO → CASSA → aggiorna statistiche → cerca tavolo → paga cassa (MSG_TYPE_PAGAMENTO) → aggiorna stats → segnala completamento
+
+Operatore → Attende assegnazione stazione → Attende messaggi → Processa richiesta → Aggiorna statistiche
+
+DECISIONE PAUSA (probabilistica) → Se (pause_rimanenti > 0) AND (rand() % 100 < soglia) → Controlla SEM_PAUSE_CONTROL (max operatori in pausa)
+
+2.3 Comunicazione tra processi
+SHARED MEMORY {
+    Stato simulazione: simulazione_attiva, giorno_corrente
+    Risorse: porzioni_primi[], porzioni_secondi[], postazioni_libere, tavoli_liberi
+    Statistiche: utenti_serviti, piatti_distribuiti, ricavi, tempi_attesa, pause
+    Controllo: operatori_in_pausa, utenti_in_coda_fine_giornata
+}
+MESSAGE QUEUES (4 code virtuali in 1 coda fisica){
+    MSG_TYPE_PRIMO → operatore_primi (richiesta primo piatto)
+    MSG_TYPE_SECONDO → operatore_secondi (richiesta secondo)
+    MSG_TYPE_COFFEE → operatore_coffee (richiesta coffee/dolce)
+    MSG_TYPE_PAGAMENTO → operatore_cassa (pagamento)
+}
+SEMAFORI (sincronizzazione){
+    Mutex: SEM_SHM, SEM_STATISTICHE, SEM_REFILL_x
+    Contatori: SEM_POSTAZIONI_x (postazioni), SEM_TAVOLI (tavoli)
+    Controllo: SEM_PAUSE_CONTROL (pause simultanee)
+}
+
+3. Gestione della Concorrenza
+
+3.1 Semafori Implementati
+
+Il sistema utilizza 10 semafori per la sincronizzazione:
+Semaforo	            Tipo	        Descrizione
+SEM_SHM	                Mutex	        Accesso alla memoria condivisa
+SEM_POSTAZIONI_PRIMI	Contatore	    Postazioni disponibili primi 
+SEM_POSTAZIONI_SECONDI	Contatore	    Postazioni disponibili secondi 
+SEM_POSTAZIONI_COFFEE	Contatore	    Postazioni disponibili coffee 
+SEM_POSTAZIONI_CASSA	Contatore	    Postazioni disponibili cassa 
+SEM_TAVOLI	            Contatore	    Tavoli disponibili 
+SEM_REFILL_PRIMI	    Mutex	        Refill stazione primi
+SEM_REFILL_SECONDI	    Mutex	        Refill stazione secondi
+SEM_STATISTICHE	        Mutex	        Aggiornamento statistiche
+SEM_PAUSE_CONTROL       Contatore       Limita operatori in pausa simultaneamente
+
+
+3.2 Strategia di Sincronizzazione
+
+Accesso alle Postazioni: tramite semafori
+Gestione Deadlock:
+    Timeout sugli accessi alle stazioni (uso di tentativi massimi)
+    Liberazione ordinata delle risorse
+    Controlli di consistenza dello stato
+
+
+4. Strutture Dati e IPC
+4.1 Memoria Condivisa
+
+La struttura SharedData contiene tutto lo stato della simulazione condiviso:
+
+typedef struct {
+     int simulazione_attiva;
+    int giorno_corrente;
+    int porzioni_primi[10];
+    int porzioni_secondi[10];
+    int utenti_serviti_totali;
+    int utenti_non_serviti_totali;
+    // statistiche
+} SharedData;
+
+
+4.2 Code di Messaggi
+
+Il sistema utilizza una singola coda di messaggi System V che contiene 4 tipi di messaggi distinti:
+
+1. Messaggi per richieste pasti (3 tipi)
+
+    MSG_TYPE_PRIMO (valore 1) → stazione primi
+
+    MSG_TYPE_SECONDO (valore 2) → stazione secondi
+
+    MSG_TYPE_COFFEE (valore 3) → stazione coffee
+
+Struttura MessaggioPiatto:
+typedef struct {
+long mtype; // MSG_TYPE_PRIMO/SECONDO/COFFEE
+int pid_utente; // Identificativo utente richiedente
+int piatto_scelto; // Indice piatto preferito (0..N-1)
+int alternativo; // Indice piatto alternativo se primo non disponibile
+} MessaggioPiatto;
+
+2. Messaggi per pagamenti (1 tipo)
+
+    MSG_TYPE_PAGAMENTO (valore 4) → stazione cassa
+
+Struttura MessaggioPagamento:
+typedef struct {
+long mtype; // MSG_TYPE_PAGAMENTO (4)
+int pid_utente; // Utente che paga
+int num_primi; // Numero primi acquistati
+int num_secondi; // Numero secondi acquistati
+int num_coffee; // Numero coffee/dolci acquistati
+double importo; // Importo totale da pagare
+} MessaggioPagamento;
+
+    Tutti i messaggi vanno nella stessa coda (msgget(MSG_KEY, ...))
+
+    Gli operatori usano msgrcv(..., mtype, ...) per ricevere solo i messaggi del loro tipo
+
+    Invio bloccante, quindi msgsnd() senza IPC_NOWAIT 
+
+    Ricezione bloccante, quindi msgrcv() senza IPC_NOWAIT (operatori attendono richieste)
+
+    Ogni operatore legge solo i messaggi del proprio mtype
+
+5.1 Sistema di Configurazione
+
+Il sistema legge tutti i parametri da file di configurazione:
+
+config_timeout.conf
+config_overload.conf
+
+5.2 Menu Configurabile
+
+Il file menu.txt permette di definire le opzioni disponibili:
+
+
+PRIMI=3
+SECONDI=3
+CAFFEE=4
+PRIMO_1=Pasta al pomodoro
+PRIMO_2=Risotto ai funghi
+ECC
+
+6. Scelte Implementative
+
+6.1 Gestione degli Utenti
+Ogni utente è un processo separato che partecipa a tutti i giorni della simulazione.
+
+
+
+6.2 Timeout e Gestione Errori
+Implementazione di timeout espliciti su tutte le operazioni bloccanti per prevenzione deadlock.
+
+int tentativi = 0;
+while (tentativi < max_tentativi && !risorsa_ottenuta) {
+    if (semop(semid, &op, 1) == 0) {
+        risorsa_ottenuta = 1;
+        break;
+    }
+    tentativi++;
+    usleep(100000);
+}
+
+Gestione Fallimento Timeout
+    Utente:
+
+        -Libera eventuali risorse già acquisite
+        -Aggiorna statistiche (utente non servito)
+        -Attende prossimo giorno o termina
+
+    Operatore:
+
+        -Libera postazione
+        -Tenta nuova assegnazione
+        -Log dell'inattività
+
+    Sistema:
+        -Non crasha su timeout
+
+6.3 Statistiche 
+
+Raccolte le seguenti statistiche (aggiornate da vari operatori o utenti tramite shared memory)
+
+    Utenti serviti/non serviti (e percentuale) (totale e giornata)
+
+    Piatti distribuiti e avanzati per tipo (totale e giornata) 
+
+    Operatori attivi (totale e giornata) + Pause operatori (totale e giornata)
+
+    Ricavo Totale/Giornata e per utente + costo medio per piatto
+
+    Tempi di attesa per stazione (totale e giornata)
+
+    Ricavi giornalieri e totali
+
+    
+
+
+
+
+7. Testing e Validazione
+7.1 Strategia di Testing
+
+Test condotti:
+
+    Test base: Configurazione minimalista per verifica funzionalità
+
+    Test multi-giorno: Verifica persistenza stato tra giorni
+
+    Test carico: Configurazione overload per test stress (config_overload.conf)
+
+    Test timeout: Verifica terminazione corretta (config_timeout.conf)
+
+7.2 Script di Automazione
+
+run_simulation.sh: per test Timeout
+run_simulation_overload.sh: per test overload
+test_completo.sh: per test sia Timeout e sia Overload
+
+

@@ -24,7 +24,7 @@ double old_secondi=0;
 double old_coffe=0;
 double old_cassa=0;
 
-i
+
 typedef struct {
     char nome[20];
     float avg_srvc;
