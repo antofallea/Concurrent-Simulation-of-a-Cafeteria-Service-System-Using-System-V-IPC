@@ -1,4 +1,17 @@
-Concurrent Simulation of a Cafeteria Service System Using System V IPC
+# Concurrent Simulation of a Cafeteria Service System Using System V IPC
+
+<p align="left">
+  <a href="https://github.com/antofallea/Concurrent-Simulation-of-a-Cafeteria-Service-System-Using-System-V-IPC/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/antofallea/Concurrent-Simulation-of-a-Cafeteria-Service-System-Using-System-V-IPC/ci.yml?style=for-the-badge&label=C_Build_CI&logo=githubactions" alt="C Build CI" />
+  </a>
+  <img src="https://img.shields.io/badge/Language-C_(POSIX)-A8B9CC?style=for-the-badge&logo=c&logoColor=black" alt="C" />
+  <img src="https://img.shields.io/badge/Linux-System_V_IPC-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux System V IPC" />
+  <a href="https://github.com/antofallea/Concurrent-Simulation-of-a-Cafeteria-Service-System-Using-System-V-IPC/releases">
+    <img src="https://img.shields.io/github/v/release/antofallea/Concurrent-Simulation-of-a-Cafeteria-Service-System-Using-System-V-IPC?style=for-the-badge&color=0ea5e9" alt="Release" />
+  </a>
+  <img src="https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge" alt="MIT License" />
+</p>
+
 A multi-process simulation written in C that models the daily operations of a cafeteria. This project heavily relies on System V Inter-Process Communication (IPC) mechanisms to handle concurrency, synchronization, and data exchange between multiple independent entities (such as customers, cooks, and cashiers) running as separate processes.
 
 📌 Project Overview
